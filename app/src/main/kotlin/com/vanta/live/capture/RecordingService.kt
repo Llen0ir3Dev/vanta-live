@@ -191,22 +191,6 @@ class RecordingService : Service() {
     private fun handleStart(intent: Intent) {
         if (finishGuard.get() || engine != null) return
 
-        val initial = RecordingState(phase = RecordingPhase.PREPARING)
-        RecordingStatusBus.set(initial)
-        AudioLevelBus.reset()
-        if (!startForegroundCompat(buildNotification(initial))) {
-            RecordingStatusBus.error("Android refused to start the recording service.")
-            stopSelf()
-            return
-        }
-
-        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
-        val data = projectionData(intent)
-        if (resultCode != Activity.RESULT_OK || data == null) {
-            finishFailure("Screen capture permission was not granted.")
-            return
-        }
-
         val preset = runCatching {
             VideoPreset.valueOf(intent.getStringExtra(EXTRA_PRESET) ?: VideoPreset.P720_30.name)
         }.getOrDefault(VideoPreset.P720_30)
@@ -221,6 +205,27 @@ class RecordingService : Service() {
             micGain = intent.getFloatExtra(EXTRA_MIC_GAIN, 1f),
             lowPowerMode = intent.getBooleanExtra(EXTRA_LOW_POWER, false),
         )
+
+        val initial = RecordingState(phase = RecordingPhase.PREPARING)
+        RecordingStatusBus.set(initial)
+        AudioLevelBus.reset()
+        val micGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        val includeMicrophone = settings.audioSource != AudioSource.NONE && micGranted
+        if (!startForegroundCompat(buildNotification(initial), includeMicrophone)) {
+            RecordingStatusBus.error("Android refused to start the recording service.")
+            stopSelf()
+            return
+        }
+
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+        val data = projectionData(intent)
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            finishFailure("Screen capture permission was not granted.")
+            return
+        }
 
         serviceScope.launch { beginRecording(resultCode, data, settings) }
     }
@@ -557,12 +562,19 @@ class RecordingService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun startForegroundCompat(notification: Notification): Boolean = runCatching {
+    private fun startForegroundCompat(
+        notification: Notification,
+        includeMicrophone: Boolean,
+    ): Boolean = runCatching {
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        if (includeMicrophone && Build.VERSION.SDK_INT >= 30) {
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
             notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+            types,
         )
     }.onFailure { Log.e(TAG, "startForeground failed", it) }.isSuccess
 
