@@ -171,6 +171,7 @@ fun ChoiceChip(
                 else -> VantaMuted
             },
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -211,6 +212,7 @@ fun VantaButton(
             color = contentColor,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -605,6 +607,7 @@ fun ToolButton(
             style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
             color = if (active) accent else VantaFaint,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

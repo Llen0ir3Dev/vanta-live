@@ -8,6 +8,7 @@ object ProjectCodec {
     private val json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
+        coerceInputValues = true
         prettyPrint = false
     }
 

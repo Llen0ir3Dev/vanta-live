@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.vanta.live.VantaApplication
 import com.vanta.live.capture.RecordingService
+import com.vanta.live.data.ImageStore
 import com.vanta.live.data.RecordingEntry
 import com.vanta.live.model.AudioSource
 import com.vanta.live.model.ProjectEditor
@@ -15,6 +16,7 @@ import com.vanta.live.model.SourceType
 import com.vanta.live.model.StudioProject
 import com.vanta.live.model.VideoPreset
 import com.vanta.live.recording.EncoderCapabilities
+import com.vanta.live.recording.RecordingPhase
 import com.vanta.live.recording.RecordingState
 import com.vanta.live.recording.RecordingStatusBus
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +57,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun duplicateScene(sceneId: String) = edit { ProjectEditor.duplicateScene(it, sceneId) }
 
-    fun deleteScene(sceneId: String) = edit { ProjectEditor.deleteScene(it, sceneId) }
+    fun deleteScene(sceneId: String) =
+        editWithImageCleanup { ProjectEditor.deleteScene(it, sceneId) }
 
     // ----------------------------------------------------------------- sources
 
@@ -79,10 +82,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             source.copy(properties = source.properties + (SourceProps.IMAGE_URI to uri))
         }
 
-    fun updateSource(sourceId: String, update: (SourceConfig) -> SourceConfig) = edit { project ->
-        val scene = project.activeScene ?: return@edit project
-        ProjectEditor.updateSource(project, scene.id, sourceId, update)
-    }
+    fun updateSource(sourceId: String, update: (SourceConfig) -> SourceConfig) =
+        editWithImageCleanup { project ->
+            val scene = project.activeScene ?: return@editWithImageCleanup project
+            ProjectEditor.updateSource(project, scene.id, sourceId, update)
+        }
 
     fun setSourceVisible(sourceId: String, visible: Boolean) = edit { project ->
         val scene = project.activeScene ?: return@edit project
@@ -99,8 +103,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         ProjectEditor.duplicateSource(project, scene.id, sourceId)
     }
 
-    fun removeSource(sourceId: String) = edit { project ->
-        val scene = project.activeScene ?: return@edit project
+    fun removeSource(sourceId: String) = editWithImageCleanup { project ->
+        val scene = project.activeScene ?: return@editWithImageCleanup project
         ProjectEditor.removeSource(project, scene.id, sourceId)
     }
 
@@ -223,17 +227,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     // --------------------------------------------------------------- recording
 
-    fun pauseRecording() = sendRecordingControl(RecordingService.ACTION_PAUSE)
+    fun pauseRecording() {
+        if (recording.value.phase != RecordingPhase.RECORDING) return
+        sendRecordingControl(RecordingService.ACTION_PAUSE)
+    }
 
-    fun resumeRecording() = sendRecordingControl(RecordingService.ACTION_RESUME)
+    fun resumeRecording() {
+        if (recording.value.phase != RecordingPhase.PAUSED) return
+        sendRecordingControl(RecordingService.ACTION_RESUME)
+    }
 
-    fun stopRecording() = sendRecordingControl(RecordingService.ACTION_STOP)
+    fun stopRecording() {
+        when (recording.value.phase) {
+            RecordingPhase.PREPARING,
+            RecordingPhase.RECORDING,
+            RecordingPhase.PAUSED -> sendRecordingControl(RecordingService.ACTION_STOP)
 
-    fun toggleRecordingMute() = sendRecordingControl(RecordingService.ACTION_TOGGLE_MUTE)
+            else -> Unit
+        }
+    }
+
+    fun toggleRecordingMute() {
+        val state = recording.value
+        if (!state.isActive || !state.audioEnabled) return
+        sendRecordingControl(RecordingService.ACTION_TOGGLE_MUTE)
+    }
 
     private fun sendRecordingControl(action: String) {
         runCatching {
             getApplication<Application>().startService(RecordingService.controlIntent(getApplication(), action))
+        }.onFailure {
+            RecordingStatusBus.notice("Could not update the recording.")
         }
     }
 
@@ -252,4 +276,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private fun edit(block: (StudioProject) -> StudioProject) {
         container.projectStore.update(block)
     }
+
+    /**
+     * Applies an edit and deletes imported image files that are no longer
+     * referenced by any scene. Image paths are compared before and after the
+     * edit so layers that share a file (for example duplicates) are safe.
+     */
+    private fun editWithImageCleanup(block: (StudioProject) -> StudioProject) {
+        val before = referencedImagePaths(container.projectStore.project.value)
+        container.projectStore.update(block)
+        val after = referencedImagePaths(container.projectStore.project.value)
+        (before - after).forEach { path -> ImageStore.delete(app, path) }
+    }
+
+    private fun referencedImagePaths(project: StudioProject): Set<String> =
+        project.scenes.asSequence()
+            .flatMap { it.sources.asSequence() }
+            .mapNotNull { source ->
+                source.property(SourceProps.IMAGE_URI).takeIf { it.isNotBlank() }
+            }
+            .toSet()
 }

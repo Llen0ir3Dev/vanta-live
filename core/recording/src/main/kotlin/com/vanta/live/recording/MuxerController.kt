@@ -89,6 +89,14 @@ internal class MuxerController(fileDescriptor: FileDescriptor) {
     @Synchronized
     fun finish(): Boolean {
         if (finished) return false
+        // Workers are done here, so no further track formats can arrive. If the
+        // muxer never started because audio was expected but silent, stop
+        // waiting for it and flush the video we already have (very short
+        // recordings would otherwise be discarded entirely).
+        if (!started) {
+            if (audioFormat == null) audioExpected = false
+            maybeStart()
+        }
         finished = true
         val hadContent = started && videoTrack >= 0
         try {

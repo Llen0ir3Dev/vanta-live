@@ -137,21 +137,26 @@ fun VantaApp() {
     LaunchedEffect(recording.notice) {
         val notice = recording.notice
         if (notice != null) {
-            vm.consumeNotice()
+            // Consume only after the snackbar has been dismissed. Clearing the
+            // notice first would change the effect key immediately and cancel
+            // the freshly shown snackbar on the next frame.
             snackbarHostState.showSnackbar(notice)
+            vm.consumeNotice()
         }
     }
     LaunchedEffect(recording.error) {
         val error = recording.error
         if (error != null) {
             snackbarHostState.showSnackbar(error, withDismissAction = true)
+            // Without clearing, the error would be re-shown on every rotation.
+            vm.dismissRecordingError()
         }
     }
 
     val projectionManager = remember(context) {
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
     }
-    var pendingStart by remember { mutableStateOf(false) }
+    var pendingStart by rememberSaveable { mutableStateOf(false) }
 
     fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

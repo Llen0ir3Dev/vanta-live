@@ -72,6 +72,7 @@ class RecordingService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val finishGuard = AtomicBoolean(false)
+    private val startRequested = AtomicBoolean(false)
 
     private var engine: ScreenRecorderEngine? = null
     private var projection: MediaProjection? = null
@@ -190,6 +191,10 @@ class RecordingService : Service() {
 
     private fun handleStart(intent: Intent) {
         if (finishGuard.get() || engine != null) return
+        // Two start intents can arrive before beginRecording() assigns the
+        // engine. Reusing the same projection token fails on Android 14+, so
+        // only the first start request is honoured.
+        if (!startRequested.compareAndSet(false, true)) return
 
         val preset = runCatching {
             VideoPreset.valueOf(intent.getStringExtra(EXTRA_PRESET) ?: VideoPreset.P720_30.name)
@@ -319,6 +324,15 @@ class RecordingService : Service() {
                     gain = settings.micGain,
                 ),
             )
+            // A stop intent may have finalised the session while the projection
+            // token was being acquired. Do not start an engine against a file or
+            // projection that has already been torn down.
+            if (finishGuard.get()) {
+                runCatching { mediaProjection.stop() }
+                projection = null
+                discardPending(pending)
+                return
+            }
             val recorder = ScreenRecorderEngine(
                 context = this,
                 projection = mediaProjection,
@@ -328,6 +342,7 @@ class RecordingService : Service() {
             )
             engine = recorder
             recorder.start()
+            if (finishGuard.get()) recorder.stop()
         } catch (t: Throwable) {
             Log.e(TAG, "Could not start recording", t)
             finishFailure("Could not start recording: ${t.message ?: "unknown error"}")
@@ -365,6 +380,14 @@ class RecordingService : Service() {
     }.getOrElse { error ->
         Log.e(TAG, "Could not create MediaStore entry", error)
         null
+    }
+
+    /** Drops a pending MP4 row that will never be handed to the encoder. */
+    private fun discardPending(output: PendingOutput?) {
+        if (output == null) return
+        if (pendingOutput === output) pendingOutput = null
+        runCatching { output.pfd.close() }
+        runCatching { contentResolver.delete(output.uri, null, null) }
     }
 
     // ------------------------------------------------------------- controls

@@ -74,8 +74,8 @@ class ScreenRecorderEngine(
     private var statsThread: Thread? = null
 
     private var startedAtElapsedMs = 0L
-    private var pausedTotalUs = 0L
-    private var pauseStartedUs = 0L
+    @Volatile private var pausedTotalUs = 0L
+    @Volatile private var pauseStartedUs = 0L
     private var videoFirstPtsUs = -1L
     private var audioSamples = 0L
     private var audioBufferBytes = 16_384
@@ -88,8 +88,8 @@ class ScreenRecorderEngine(
 
     private var videoDone = false
     private var audioDone = false
-    private var failureMessage: String? = null
-    private var failureCause: Throwable? = null
+    @Volatile private var failureMessage: String? = null
+    @Volatile private var failureCause: Throwable? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -204,7 +204,14 @@ class ScreenRecorderEngine(
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
             )
-            if (minBuffer <= 0) return false
+            if (minBuffer <= 0) {
+                // Do not leak the already-started encoder when the device reports
+                // an unusable AudioRecord buffer size.
+                runCatching { codec?.stop() }
+                runCatching { codec?.release() }
+                codec = null
+                return false
+            }
             audioBufferBytes = max(minBuffer * 2, 16_384)
             val builder = AudioRecord.Builder()
                 .setAudioFormat(
@@ -294,7 +301,7 @@ class ScreenRecorderEngine(
 
     private fun createVirtualDisplay() {
         checkNotNull(videoSurface) { "Video surface was not created" }
-        virtualDisplay = projection.createVirtualDisplay(
+        val display = projection.createVirtualDisplay(
             "VANTA Live",
             config.width,
             config.height,
@@ -304,6 +311,11 @@ class ScreenRecorderEngine(
             null,
             mainHandler,
         )
+        // createVirtualDisplay can return null (for example when the requested
+        // surface is rejected); treat that as a fatal start failure instead of
+        // reporting a running recording that will never produce frames.
+        checkNotNull(display) { "MediaProjection could not create a virtual display" }
+        virtualDisplay = display
     }
 
     // --------------------------------------------------------------- workers
@@ -326,7 +338,9 @@ class ScreenRecorderEngine(
 
                     index >= 0 -> {
                         val buffer = codec.getOutputBuffer(index)
-                        if (buffer != null && info.size > 0) {
+                        if (buffer != null && info.size > 0 &&
+                            info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0
+                        ) {
                             val pts = adjustedVideoPts(info.presentationTimeUs)
                             muxer.writeVideo(buffer, info.offset, info.size, pts, info.flags)
                             synchronized(statsLock) {
@@ -484,7 +498,9 @@ class ScreenRecorderEngine(
 
                 index >= 0 -> {
                     val buffer = codec.getOutputBuffer(index)
-                    if (buffer != null && info.size > 0) {
+                    if (buffer != null && info.size > 0 &&
+                        info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0
+                    ) {
                         muxer.writeAudio(
                             buffer,
                             info.offset,
@@ -607,7 +623,12 @@ class ScreenRecorderEngine(
 
     /** Scales 16-bit little-endian PCM in place, clipping to the valid range. */
     private fun applyGain(pcm: ByteArray, length: Int, gain: Float) {
-        if (!gain.isFinite() || gain <= 0f || gain == 1f) return
+        if (!gain.isFinite() || gain == 1f) return
+        if (gain <= 0f) {
+            // The UI allows 0% gain, which must mean silence, not unity.
+            java.util.Arrays.fill(pcm, 0, length, 0.toByte())
+            return
+        }
         var i = 0
         while (i + 1 < length) {
             val lo = pcm[i].toInt() and 0xFF

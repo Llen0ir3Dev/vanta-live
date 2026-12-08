@@ -110,8 +110,10 @@ fun VantaWordmark(
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.6.sp,
                 )
-                Spacer(Modifier.width(6.dp))
-                LiveBadge()
+                if (showLive) {
+                    Spacer(Modifier.width(6.dp))
+                    LiveBadge()
+                }
             }
             if (showSlogan) {
                 Text(

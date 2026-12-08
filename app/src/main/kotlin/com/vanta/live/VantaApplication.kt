@@ -14,6 +14,14 @@ class VantaApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
     }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Background trimming precedes most process kills; flush the debounced
+        // project write and any queued recording index write while we still can.
+        container.projectStore.flush()
+        container.recordingsRepository.flush()
+    }
 }
 
 class AppContainer(context: Context) {

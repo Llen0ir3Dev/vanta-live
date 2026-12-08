@@ -13,9 +13,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,17 +40,21 @@ class ProjectStore(context: Context) {
     private val _project = MutableStateFlow(load())
     val project: StateFlow<StudioProject> = _project.asStateFlow()
 
+    @Volatile
     private var saveJob: Job? = null
 
     fun update(transform: (StudioProject) -> StudioProject) {
-        val next = ProjectEditor.normalize(transform(_project.value))
-        _project.value = next
+        _project.update { current -> ProjectEditor.normalize(transform(current)) }
         dirty.set(true)
         scheduleSave()
     }
 
     fun flush() {
-        scope.launch { persist() }
+        // Flush runs when the app leaves the foreground, so write on the
+        // calling thread instead of hoping an async save wins a process kill.
+        saveJob?.cancel()
+        saveJob = null
+        persist()
     }
 
     private fun scheduleSave() {
@@ -58,24 +66,37 @@ class ProjectStore(context: Context) {
     }
 
     private fun persist() {
-        if (!dirty.compareAndSet(true, false)) return
-        val text = ProjectCodec.encode(_project.value)
         synchronized(writeLock) {
+            if (!dirty.compareAndSet(true, false)) return
             runCatching {
+                // Read the state while holding the lock: a late writer must
+                // never save an older snapshot than an earlier writer.
+                val text = ProjectCodec.encode(_project.value)
                 val temp = File(appContext.filesDir, "vanta_project.tmp")
                 FileOutputStream(temp).use { output ->
                     output.write(text.toByteArray(Charsets.UTF_8))
                     output.flush()
                     output.fd.sync()
                 }
-                if (!temp.renameTo(projectFile)) {
-                    projectFile.delete()
-                    check(temp.renameTo(projectFile)) { "Could not replace the project file" }
-                }
+                replaceAtomically(temp, projectFile)
             }.onFailure { error ->
                 dirty.set(true)
                 Log.e(TAG, "Project save failed", error)
             }
+        }
+    }
+
+    /** Replaces [target] without ever deleting it before the new copy is ready. */
+    private fun replaceAtomically(temp: File, target: File) {
+        try {
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
