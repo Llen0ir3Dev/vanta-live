@@ -42,7 +42,7 @@ val VantaOutlineStrong = VantaBorderStrong
 val VantaPurpleDeep = Color(0xFF5B21B6)
 val VantaDanger = VantaLive
 
-val VantaGradients = object {
+object VantaGradients {
     val brand: List<Color> = listOf(VantaPurpleElectric, VantaPurple, VantaCyan)
     val action: List<Color> = listOf(VantaPurple, VantaPurpleElectric, VantaCyan)
     val live: List<Color> = listOf(Color(0xFFFF1744), Color(0xFFFF5470))
