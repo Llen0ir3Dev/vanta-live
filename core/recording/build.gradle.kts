@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.vanta.live.recording"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 29
