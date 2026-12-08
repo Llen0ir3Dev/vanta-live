@@ -218,6 +218,7 @@ class RecordingService : Service() {
             videoBitrateKbps = intent.getIntExtra(EXTRA_VIDEO_BITRATE, 0),
             audioSource = audioSource,
             audioBitrateKbps = intent.getIntExtra(EXTRA_AUDIO_BITRATE, 128),
+            micGain = intent.getFloatExtra(EXTRA_MIC_GAIN, 1f),
             lowPowerMode = intent.getBooleanExtra(EXTRA_LOW_POWER, false),
         )
 
@@ -701,6 +702,7 @@ class RecordingService : Service() {
         private const val EXTRA_VIDEO_BITRATE = "extra_video_bitrate"
         private const val EXTRA_AUDIO_SOURCE = "extra_audio_source"
         private const val EXTRA_AUDIO_BITRATE = "extra_audio_bitrate"
+        private const val EXTRA_MIC_GAIN = "extra_mic_gain"
         private const val EXTRA_LOW_POWER = "extra_low_power"
 
         private const val REQUEST_OPEN_APP = 100
@@ -725,6 +727,7 @@ class RecordingService : Service() {
             putExtra(EXTRA_VIDEO_BITRATE, settings.videoBitrateKbps)
             putExtra(EXTRA_AUDIO_SOURCE, settings.audioSource.name)
             putExtra(EXTRA_AUDIO_BITRATE, settings.audioBitrateKbps)
+            putExtra(EXTRA_MIC_GAIN, settings.micGain)
             putExtra(EXTRA_LOW_POWER, settings.lowPowerMode)
         }
 
