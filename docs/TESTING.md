@@ -23,8 +23,8 @@ Run on a physical phone (ideally a 4 GB ARM64 device such as a Galaxy A17 4G).
       Library and Settings. No labels clip at 360 dp width.
 - [ ] Landscape: navigation switches to the side rail; Studio shows the
       two-column control layout.
-- [ ] Editor and Licences are full-screen with no bottom bar; system back and
-      the on-screen back arrow return to the correct screen.
+- [ ] Editor, Licences and Privacy are full-screen with no bottom bar; system
+      back and the on-screen back arrow return to the correct screen.
 - [ ] Status bar and gesture navigation do not overlap controls.
 - [ ] Rotate during recording: the service keeps running and the header/banner
       still shows REC.
@@ -75,6 +75,7 @@ Run on a physical phone (ideally a 4 GB ARM64 device such as a Galaxy A17 4G).
 - [ ] Low-power and keep-screen-on survive restart; keep-screen-on holds the
       display awake while VANTA is foregrounded.
 - [ ] Licences loads the bundled notices; GitHub opens the repository.
+- [ ] Privacy policy opens in-app, renders offline, and the published link opens.
 
 ### Honesty checks
 

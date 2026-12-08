@@ -37,7 +37,7 @@ compact broadcast-control layout built for one-handed phone use.
   audio flag; play via the system player, share, delete, storage summary.
 - **Settings** — video profiles filtered by the device encoder, audio routing,
   gain, AAC bitrate, MP4/storage facts, low-power mode, keep-screen-on,
-  encoder report, appearance tokens, version and licences.
+  encoder report, appearance tokens, privacy policy, version and licences.
 - **Remote Camera** — an honest planning screen. A QR code is only ever shown
   when a real pairing session exists, so V1 shows none.
 
@@ -56,25 +56,24 @@ controls are disabled, marked **Planned**, or explain what will ship.
 
 ## Build
 
-Requirements: JDK 17 and the Android SDK (compileSdk 34). The Gradle wrapper is
-included.
+Requirements: JDK 17 and the Android SDK with platform 36 / build-tools 36.0.0.
+The Gradle wrapper (8.11.1) is included. The project targets Android 16
+(API 36) as required by Google Play since 31 August 2026.
 
 ```bash
-./gradlew test assembleDebug
+./gradlew test assembleDebug bundleRelease
 ```
 
-The debug APK is written to:
-
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk` and the
+Play bundle to `app/build/outputs/bundle/release/app-release.aab`.
 
 GitHub Actions is the designated build system for this project. The workflow in
-`.github/workflows/android.yml` runs unit tests and `assembleDebug` on every
-push and pull request, uploads the APK as an artifact, and attaches it to a
-GitHub Release when a `v*` tag is pushed.
+`.github/workflows/android.yml` runs unit tests, the debug APK and the release
+bundle on every push and pull request, uploads both artifacts, and attaches
+them to a GitHub Release when a `v*` tag is pushed.
 
-See [`BUILDING.md`](BUILDING.md) for details and signing notes.
+See [`BUILDING.md`](BUILDING.md) for toolchain and signing details, and
+[`docs/PLAY_STORE.md`](docs/PLAY_STORE.md) for the Play Console checklist.
 
 ---
 
@@ -95,9 +94,12 @@ See [`BUILDING.md`](BUILDING.md) for details and signing notes.
 
 ## Privacy
 
-VANTA Live performs no analytics, telemetry or network requests in V1. Scenes,
-settings and the recording index are stored locally as JSON. Videos go to
-MediaStore in `Movies/VANTA Live` and are never uploaded.
+VANTA Live performs no analytics, telemetry or network requests in V1, and the
+manifest declares no `INTERNET` permission. Scenes, settings and the recording
+index are stored locally as JSON. Videos go to MediaStore in
+`Movies/VANTA Live` and are never uploaded. The full policy is in
+[`docs/PRIVACY.md`](docs/PRIVACY.md) and inside the app under
+**Settings → Privacy & legal → Privacy**.
 
 ## Project layout
 

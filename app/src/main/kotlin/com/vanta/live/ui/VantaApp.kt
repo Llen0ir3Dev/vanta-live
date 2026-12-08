@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -114,7 +115,8 @@ fun VantaApp() {
 
     val isEditor = route == "editor"
     val isLicenses = route == "licenses"
-    val showChrome = !isEditor && !isLicenses
+    val isPrivacy = route == "privacy"
+    val showChrome = !isEditor && !isLicenses && !isPrivacy
     val activeTab = VantaTab.values().firstOrNull { it.route == route }
 
     LaunchedEffect(project.activeSceneId) {
@@ -233,8 +235,12 @@ fun VantaApp() {
         route = "editor"
     }
 
-    BackHandler(enabled = isEditor || isLicenses) {
-        route = if (isEditor) editorReturn else VantaTab.SETTINGS.route
+    BackHandler(enabled = isEditor || isLicenses || isPrivacy) {
+        route = when {
+            isEditor -> editorReturn
+            isPrivacy -> VantaTab.SETTINGS.route
+            else -> VantaTab.SETTINGS.route
+        }
     }
 
     BoxWithConstraints(
@@ -302,6 +308,9 @@ fun VantaApp() {
                         isLicenses -> LicensesScreen(
                             onBack = { route = VantaTab.SETTINGS.route },
                         )
+                        isPrivacy -> PrivacyScreen(
+                            onBack = { route = VantaTab.SETTINGS.route },
+                        )
                         isEditor -> SceneEditorScreen(
                             vm = vm,
                             selectedSourceId = selectedSourceId,
@@ -337,6 +346,7 @@ fun VantaApp() {
                             VantaTab.SETTINGS -> SettingsScreen(
                                 vm = vm,
                                 onOpenLicenses = { route = "licenses" },
+                                onOpenPrivacy = { route = "privacy" },
                             )
                         }
                     }
@@ -415,10 +425,12 @@ private fun VantaBottomBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { onSelect(tab.route) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Box(
                         modifier = Modifier

@@ -68,6 +68,7 @@ private const val GITHUB_URL = "https://github.com/Llen0ir3Dev/vanta-live"
 fun SettingsScreen(
     vm: StudioViewModel,
     onOpenLicenses: () -> Unit,
+    onOpenPrivacy: () -> Unit,
 ) {
     val project by vm.project.collectAsStateWithLifecycle()
     val settings = project.settings
@@ -305,6 +306,37 @@ fun SettingsScreen(
 
         item {
             SettingsSection(
+                title = "Privacy & legal",
+                subtitle = "Offline by design. Nothing leaves this device.",
+            ) {
+                LabelValue("Data collection", "None")
+                LabelValue("Network access", "Not requested")
+                LabelValue("Account", "Not required")
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VantaButton(
+                        text = "Privacy",
+                        onClick = onOpenPrivacy,
+                        primary = false,
+                        glyph = Glyph.LOCK,
+                    )
+                    VantaButton(
+                        text = "Licenses",
+                        onClick = onOpenLicenses,
+                        primary = false,
+                        glyph = Glyph.LINK,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                InfoNote(
+                    text = "VANTA Live V1 has no analytics, no ads and no internet permission. " +
+                        "Recordings, scenes and settings stay on your phone.",
+                )
+            }
+        }
+
+        item {
+            SettingsSection(
                 title = "About",
                 subtitle = null,
             ) {
@@ -318,14 +350,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     VantaButton(
-                        text = "Licenses",
-                        onClick = onOpenLicenses,
-                        primary = false,
-                        glyph = Glyph.LINK,
-                    )
-                    VantaButton(
                         text = "GitHub",
                         onClick = { runCatching { uriHandler.openUri(GITHUB_URL) } },
+                        primary = false,
                         glyph = Glyph.LINK,
                     )
                 }

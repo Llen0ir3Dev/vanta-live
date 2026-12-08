@@ -61,9 +61,9 @@ observes its state through process-wide buses.
 - `ScreenRecorderEngine` owns the MediaProjection, codecs, muxer and worker
   threads. It publishes measured stats and PCM audio levels through
   `RecordingStatusBus` and `AudioLevelBus`.
-- `RecordingService` is a foreground `mediaProjection` service. It creates the
-  MediaStore entry, starts the engine, updates the notification, and finalises
-  or deletes the pending row if the recording fails.
+- `RecordingService` is a foreground `mediaProjection|microphone` service. It
+  creates the MediaStore entry, starts the engine, updates the notification, and
+  finalises or deletes the pending row if the recording fails.
 - Mic gain is applied to captured PCM before encoding. The mixer meter is fed by
   the recorder while recording and by a lightweight `AudioRecord` monitor while
   idle. Nothing is simulated.
@@ -72,7 +72,7 @@ observes its state through process-wide buses.
 
 - Single activity (`MainActivity`), Compose only, `VantaTheme`.
 - `VantaApp` provides adaptive navigation: bottom bar in portrait, navigation
-  rail in landscape; editor and licences are full-screen sub-routes.
+  rail in landscape; editor, licences and privacy are full-screen sub-routes.
 - Screens are stateless with respect to storage: they collect `StateFlow`s from
   `StudioViewModel` and send intent-like actions back.
 - `StagePreview` renders the 16:9 program stage and hosts drag/pinch/resize
