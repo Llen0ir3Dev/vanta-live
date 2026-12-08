@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vanta_bg">#070710</color>
+    <color name="vanta_bg_secondary">#0D0D1B</color>
+    <color name="vanta_surface">#141426</color>
+    <color name="vanta_surface_elevated">#1B1B31</color>
+    <color name="vanta_border">#292941</color>
+    <color name="vanta_purple">#7C3AED</color>
+    <color name="vanta_purple_electric">#A855F7</color>
+    <color name="vanta_cyan">#22D3EE</color>
+    <color name="vanta_text">#F8FAFC</color>
+    <color name="vanta_text_secondary">#A1A1B5</color>
+    <color name="vanta_live">#FF1744</color>
+    <color name="vanta_success">#10B981</color>
+    <color name="ic_launcher_background">#070710</color>
+</resources>

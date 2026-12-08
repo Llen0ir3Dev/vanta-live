@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VANTA Live</string>
+    <string name="app_slogan">Your stream. Your vision.</string>
+    <string name="notification_channel_recording">Screen recording</string>
+    <string name="notification_channel_recording_description">Active screen recordings and capture controls</string>
+    <string name="notification_preparing">Preparing screen capture…</string>
+    <string name="notification_recording">Recording screen</string>
+    <string name="notification_paused">Recording paused</string>
+    <string name="notification_saving">Saving recording…</string>
+    <string name="notification_saved">Recording saved</string>
+    <string name="notification_failed">Recording failed</string>
+    <string name="notification_stop">Stop</string>
+    <string name="notification_pause">Pause</string>
+    <string name="notification_resume">Resume</string>
+    <string name="notification_mute">Mute mic</string>
+    <string name="notification_unmute">Unmute mic</string>
+</resources>
