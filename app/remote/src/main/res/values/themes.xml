@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base theme for VANTA Live Remote module -->
-    <style name="Theme.VantaLive.Remote" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Base theme for VANTA Live Remote module - extends app theme for resource compatibility -->
+    <style name="Theme.VantaLive.Remote" parent="Theme.VantaLive">
         <!-- Primary brand color -->
         <item name="colorPrimary">@color/remote_primary</item>
         <item name="colorPrimaryVariant">@color/remote_primary_variant</item>
