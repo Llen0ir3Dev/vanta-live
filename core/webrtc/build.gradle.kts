@@ -51,8 +51,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
 
-    // Compose
-    implementation("androidx.compose:compose-bom:2025.04.01")
+    // Compose - use platform BOM for version management
+    implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.compose.runtime:runtime")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
