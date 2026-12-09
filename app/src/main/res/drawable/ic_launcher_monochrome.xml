@@ -5,10 +5,42 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- Safe zone: 66x66dp centered (18% margin = ~19.4dp each side) -->
+    <!-- All white for monochrome themed icon support -->
+
+    <!-- Segment 0 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M28,26 L54,82 L80,26 L66,26 L54,56 L42,26 Z" />
+        android:pathData="M54,54 L86.4,54 A32.4,32.4 0 0,1 71.8,80.2 L58.8,67.2 Z" />
+
+    <!-- Segment 1 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,78 L62,90 L46,90 Z" />
+        android:pathData="M54,54 L71.8,80.2 A32.4,32.4 0 0,1 36.2,80.2 L47.2,67.2 Z" />
+
+    <!-- Segment 2 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 L36.2,80.2 A32.4,32.4 0 0,1 21.6,54 L34.6,67.2 Z" />
+
+    <!-- Segment 3 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 L21.6,54 A32.4,32.4 0 0,1 36.2,27.8 L47.2,40.8 Z" />
+
+    <!-- Segment 4 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 L36.2,27.8 A32.4,32.4 0 0,1 71.8,27.8 L58.8,40.8 Z" />
+
+    <!-- Segment 5 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 L71.8,27.8 A32.4,32.4 0 0,1 86.4,54 L73.4,67.2 Z" />
+
+    <!-- Central diamond core -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28 L70,54 L54,80 L38,54 Z" />
+
 </vector>
