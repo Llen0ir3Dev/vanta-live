@@ -69,10 +69,6 @@ import com.vanta.live.capture.RecordingService
 import com.vanta.live.model.AudioSource
 import com.vanta.live.recording.RecordingPhase
 import com.vanta.live.recording.RecordingState
-import com.vanta.live.streaming.StreamPhase
-import com.vanta.live.streaming.StreamState
-import com.vanta.live.streaming.StreamViewModel
-import com.vanta.live.ui.StreamScreen
 import com.vanta.live.ui.components.Glyph
 import com.vanta.live.ui.components.VantaIcon
 import com.vanta.live.ui.components.VantaMark
@@ -98,19 +94,15 @@ private enum class VantaTab(
     STUDIO("studio", "Studio", Glyph.STUDIO),
     SCENES("scenes", "Scenes", Glyph.SCENES),
     SOURCES("sources", "Sources", Glyph.SOURCES),
-    REMOTE("remote", "Remote", Glyph.REMOTE),
     LIBRARY("library", "Library", Glyph.RECORDINGS),
-    STREAM("stream", "Stream", Glyph.SIGNAL),
     SETTINGS("settings", "Settings", Glyph.SETTINGS),
 }
 
 @Composable
 fun VantaApp() {
     val vm: StudioViewModel = viewModel()
-    val streamVm: StreamViewModel = vm.streamViewModel
     val project by vm.project.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
-    val streamState by streamVm.streamState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
@@ -155,26 +147,11 @@ fun VantaApp() {
             vm.dismissRecordingError()
         }
     }
-    LaunchedEffect(streamState.notice) {
-        val notice = streamState.notice
-        if (notice != null) {
-            snackbarHostState.showSnackbar(notice)
-            streamVm.consumeStreamNotice()
-        }
-    }
-    LaunchedEffect(streamState.error) {
-        val error = streamState.error
-        if (error != null) {
-            snackbarHostState.showSnackbar(error, withDismissAction = true)
-            streamVm.dismissStreamError()
-        }
-    }
 
     val projectionManager = remember(context) {
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
     }
     var pendingStart by rememberSaveable { mutableStateOf(false) }
-    var pendingStreamStart by rememberSaveable { mutableStateOf(false) }
 
     fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -184,29 +161,22 @@ fun VantaApp() {
     ) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
-            if (pendingStart) {
-                // Recording start
-                val settings = vm.settingsForRecording()
-                val intent = RecordingService.buildStartIntent(
-                    context = context,
-                    resultCode = result.resultCode,
-                    data = data,
-                    settings = settings,
-                    preset = vm.effectivePreset,
-                )
-                runCatching { ContextCompat.startForegroundService(context, intent) }
-                    .onFailure { error ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                "Could not start screen capture: ${error.message ?: "unknown error"}",
-                            )
-                        }
+            val settings = vm.settingsForRecording()
+            val intent = RecordingService.buildStartIntent(
+                context = context,
+                resultCode = result.resultCode,
+                data = data,
+                settings = settings,
+                preset = vm.effectivePreset,
+            )
+            runCatching { ContextCompat.startForegroundService(context, intent) }
+                .onFailure { error ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            "Could not start screen capture: ${error.message ?: "unknown error"}",
+                        )
                     }
-            } else if (pendingStreamStart) {
-                // Streaming start
-                pendingStreamStart = false
-                streamVm.startStreaming(activity!!, result.resultCode, data)
-            }
+                }
         } else {
             scope.launch {
                 snackbarHostState.showSnackbar("Screen capture permission was not granted.")
@@ -219,7 +189,6 @@ fun VantaApp() {
     ) { results ->
         if (results[Manifest.permission.RECORD_AUDIO] == false) {
             vm.notifyUser("Microphone permission denied — recording will be video only.")
-            streamVm.notifyUser("Microphone permission denied — stream will be video only.")
         }
         if (pendingStart) {
             pendingStart = false
@@ -230,18 +199,6 @@ fun VantaApp() {
                 runCatching { projectionLauncher.launch(manager.createScreenCaptureIntent()) }
                     .onFailure {
                         vm.notifyUser("Could not open the screen-capture prompt.")
-                    }
-            }
-        }
-        if (pendingStreamStart) {
-            pendingStreamStart = false
-            val manager = projectionManager
-            if (manager == null) {
-                streamVm.notifyUser("Screen capture is unavailable on this device.")
-            } else {
-                runCatching { projectionLauncher.launch(manager.createScreenCaptureIntent()) }
-                    .onFailure {
-                        streamVm.notifyUser("Could not open the screen-capture prompt.")
                     }
             }
         }
@@ -269,35 +226,6 @@ fun VantaApp() {
                 .onFailure { vm.notifyUser("Could not open the screen-capture prompt.") }
         } else {
             pendingStart = true
-            permissionLauncher.launch(needed.toTypedArray())
-        }
-    }
-
-    fun requestStreaming() {
-        if (streamState.isRunningOrBusy || recording.isRunningOrBusy) return
-        val manager = projectionManager
-        if (manager == null) {
-            streamVm.notifyUser("Screen capture is unavailable on this device.")
-            return
-        }
-        if (!streamVm.validateConfig()) {
-            streamVm.notifyUser("Stream not configured. Open Stream tab to set up.")
-            route = VantaTab.STREAM.route
-            return
-        }
-        val needed = buildList {
-            if (!granted(Manifest.permission.RECORD_AUDIO)) {
-                add(Manifest.permission.RECORD_AUDIO)
-            }
-            if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        if (needed.isEmpty()) {
-            runCatching { projectionLauncher.launch(manager.createScreenCaptureIntent()) }
-                .onFailure { streamVm.notifyUser("Could not open the screen-capture prompt.") }
-        } else {
-            pendingStreamStart = true
             permissionLauncher.launch(needed.toTypedArray())
         }
     }
@@ -355,12 +283,6 @@ fun VantaApp() {
                                 onClick = { route = VantaTab.STUDIO.route },
                             )
                         }
-                        if (route != VantaTab.STREAM.route && streamState.isActive) {
-                            StreamBanner(
-                                streamState = streamState,
-                                onClick = { route = VantaTab.STREAM.route },
-                            )
-                        }
                         VantaBottomBar(
                             active = route,
                             onSelect = { route = it },
@@ -403,7 +325,6 @@ fun VantaApp() {
                                 onEditScene = { openEditor(VantaTab.STUDIO.route) },
                                 onOpenSettings = { route = VantaTab.SETTINGS.route },
                                 onStartRecording = { requestRecording() },
-                                onStartStreaming = { requestStreaming() },
                             )
                             VantaTab.SCENES -> ScenesScreen(
                                 vm = vm,
@@ -415,16 +336,8 @@ fun VantaApp() {
                                 selectedSourceId = selectedSourceId,
                                 onSelectSource = { selectedSourceId = it },
                             )
-                            VantaTab.REMOTE -> RemoteCameraScreen(
-                                onGoToStudio = { route = VantaTab.STUDIO.route },
-                            )
                             VantaTab.LIBRARY -> RecordingsScreen(
                                 vm = vm,
-                                onGoToStudio = { route = VantaTab.STUDIO.route },
-                            )
-                            VantaTab.STREAM -> StreamScreen(
-                                vm = vm,
-                                streamVm = streamVm,
                                 onGoToStudio = { route = VantaTab.STUDIO.route },
                             )
                             VantaTab.SETTINGS -> SettingsScreen(
@@ -479,62 +392,6 @@ private fun RecordingBanner(
         Spacer(Modifier.weight(1f))
         Text(
             text = "Open Studio",
-            color = VantaMuted,
-            fontSize = 8.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun StreamBanner(
-    streamState: StreamState,
-    onClick: () -> Unit,
-) {
-    val health = streamState.health
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(VantaPurple.copy(alpha = 0.14f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(VantaPurple),
-        )
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = "LIVE",
-            color = VantaPurple,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = formatDuration(streamState.elapsedMs),
-            color = VantaText,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.SemiBold,
-        )
-        if (health != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "${health.videoBitrateKbps} kbps • ${health.fps} fps",
-                color = VantaCyan,
-                fontSize = 9.sp,
-                fontFamily = FontFamily.Monospace,
-            )
-        }
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = "Open Stream",
             color = VantaMuted,
             fontSize = 8.sp,
             maxLines = 1,
