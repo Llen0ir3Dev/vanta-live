@@ -31,7 +31,7 @@ import com.vanta.live.ui.theme.VantaMuted
 import com.vanta.live.ui.theme.VantaSuccess
 import com.vanta.live.ui.theme.VantaText
 
-const val PRIVACY_URL = "https://github.com/Llen0ir3Dev/vanta-live/blob/main/docs/PRIVACY.md"
+const val PRIVACY_URL = "https://llen0ir3dev.github.io/vanta-live/privacy/"
 
 /**
  * Plain-language privacy policy, available offline inside the app. This is the

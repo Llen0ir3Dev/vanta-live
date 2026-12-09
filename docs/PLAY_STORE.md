@@ -74,7 +74,7 @@ is enabled (recommended).
 
 Complete every section in **Policy → App content**:
 
-- **Privacy policy:** <https://github.com/Llen0ir3Dev/vanta-live/blob/main/docs/PRIVACY.md>
+- **Privacy policy:** <https://llen0ir3dev.github.io/vanta-live/privacy/>
 - **App access:** no login required, all functionality available without
   credentials.
 - **Ads:** no ads.

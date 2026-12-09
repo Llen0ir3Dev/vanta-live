@@ -97,8 +97,9 @@ See [`BUILDING.md`](BUILDING.md) for toolchain and signing details, and
 VANTA Live performs no analytics, telemetry or network requests in V1, and the
 manifest declares no `INTERNET` permission. Scenes, settings and the recording
 index are stored locally as JSON. Videos go to MediaStore in
-`Movies/VANTA Live` and are never uploaded. The full policy is in
-[`docs/PRIVACY.md`](docs/PRIVACY.md) and inside the app under
+`Movies/VANTA Live` and are never uploaded. The published policy is hosted at
+<https://llen0ir3dev.github.io/vanta-live/privacy/>; its source is
+[`docs/PRIVACY.md`](docs/PRIVACY.md) and it is also available inside the app under
 **Settings → Privacy & legal → Privacy**.
 
 ## Project layout
