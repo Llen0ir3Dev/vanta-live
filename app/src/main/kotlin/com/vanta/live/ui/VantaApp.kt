@@ -94,6 +94,7 @@ private enum class VantaTab(
     STUDIO("studio", "Studio", Glyph.STUDIO),
     SCENES("scenes", "Scenes", Glyph.SCENES),
     SOURCES("sources", "Sources", Glyph.SOURCES),
+    REMOTE("remote", "Remote", Glyph.REMOTE),
     LIBRARY("library", "Library", Glyph.RECORDINGS),
     SETTINGS("settings", "Settings", Glyph.SETTINGS),
 }
@@ -136,22 +137,21 @@ fun VantaApp() {
     LaunchedEffect(recording.notice) {
         val notice = recording.notice
         if (notice != null) {
-            snackbarHostState.showSnackbar(notice)
             vm.consumeNotice()
+            snackbarHostState.showSnackbar(notice)
         }
     }
     LaunchedEffect(recording.error) {
         val error = recording.error
         if (error != null) {
             snackbarHostState.showSnackbar(error, withDismissAction = true)
-            vm.dismissRecordingError()
         }
     }
 
     val projectionManager = remember(context) {
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
     }
-    var pendingStart by rememberSaveable { mutableStateOf(false) }
+    var pendingStart by remember { mutableStateOf(false) }
 
     fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -335,6 +335,9 @@ fun VantaApp() {
                                 vm = vm,
                                 selectedSourceId = selectedSourceId,
                                 onSelectSource = { selectedSourceId = it },
+                            )
+                            VantaTab.REMOTE -> RemoteCameraScreen(
+                                onGoToStudio = { route = VantaTab.STUDIO.route },
                             )
                             VantaTab.LIBRARY -> RecordingsScreen(
                                 vm = vm,

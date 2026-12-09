@@ -23,104 +23,66 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vanta.live.ui.theme.*
+import com.vanta.live.ui.theme.VantaCyan
+import com.vanta.live.ui.theme.VantaPurpleElectric
+import com.vanta.live.ui.theme.VantaText
 
 /**
- * VANTA CORE Emblem — The official brand mark.
- *
- * A precision 6-segment aperture converging to a central diamond.
- * Represents: camera iris, signal focus, central hub of streaming production.
- *
- * Geometry:
- * - 6 trapezoidal segments at 60° intervals (56° segment, 4° gap)
- * - Alternating Electric Purple (#A855F7) and Cyan (#22D3EE)
- * - Central diamond core in White (#F8FAFC)
- * - Outer radius: 0.48 of canvas, Inner radius: 0.18 of canvas
+ * The VANTA geometric V mark. Purple-to-cyan with a cyan spark. Drawn as real
+ * vector geometry, not an emoji or a bitmap.
  */
 @Composable
 fun VantaMark(
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
-    showBackground: Boolean = false,
-    backgroundColor: Color = VantaNavy,
+    showSpark: Boolean = true,
 ) {
-    androidx.compose.foundation.Canvas(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(if (size <= 24.dp) 4.dp else 8.dp))
-            .background(if (showBackground) backgroundColor else Color.Transparent)
-    ) {
+    Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val cx = w / 2f
-        val cy = h / 2f
-        val radius = size.minDimension * 0.48f
-        val innerRadius = size.minDimension * 0.18f
-        val segmentAngle = 56f * (Math.PI / 180f)  // 56°
-        val gapAngle = 4f * (Math.PI / 180f)       // 4° gap
-
-        // Draw 6 segments
-        repeat(6) { i ->
-            val startAngle = (i * 60f - 90f) * (Math.PI / 180f) + gapAngle / 2
-            val sweepAngle = segmentAngle
-            val color = if (i % 2 == 0) PurpleElectric else Cyan
-
-            drawArc(
-                brush = SolidColor(color),
-                startAngle = startAngle * 180f / Math.PI,
-                sweepAngle = sweepAngle * 180f / Math.PI,
-                useCenter = true,
-                topLeft = Offset(cx - radius, cy - radius),
-                size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
-                style = Fill,
-            )
-        }
-
-        // Central diamond core
-        val diamondSize = innerRadius * 1.6f
-        val halfD = diamondSize / 2f
-        val diamondPath = Path().apply {
-            moveTo(cx, cy - halfD)      // Top
-            lineTo(cx + halfD, cy)      // Right
-            lineTo(cx, cy + halfD)      // Bottom
-            lineTo(cx - halfD, cy)      // Left
+        val brush = Brush.linearGradient(
+            colors = listOf(VantaPurpleElectric, VantaCyan),
+            start = Offset(0f, 0f),
+            end = Offset(w, h),
+        )
+        val v = Path().apply {
+            moveTo(w * 0.14f, h * 0.16f)
+            lineTo(w * 0.5f, h * 0.84f)
+            lineTo(w * 0.86f, h * 0.16f)
+            lineTo(w * 0.66f, h * 0.16f)
+            lineTo(w * 0.5f, h * 0.54f)
+            lineTo(w * 0.34f, h * 0.16f)
             close()
         }
-        drawPath(diamondPath, CoreWhite, style = Fill)
-
-        // Subtle boundary ring (only at larger sizes)
-        if (size >= 24.dp) {
-            val ringPaint = Paint().apply {
-                style = Stroke
-                strokeWidth = 1f
-                color = Color.White.copy(alpha = 0.08f)
-            }
-            drawCircle(Offset(cx, cy), radius, ringPaint)
+        drawPath(v, brush)
+        if (showSpark) {
+            drawCircle(
+                color = VantaCyan,
+                radius = w * 0.055f,
+                center = Offset(w * 0.5f, h * 0.9f),
+            )
         }
     }
 }
 
 @Composable
-fun LiveBadge(
-    modifier: Modifier = Modifier,
-    label: String = "LIVE",
-) {
+fun LiveBadge(modifier: Modifier = Modifier, label: String = "LIVE") {
     Row(
         modifier = modifier
-            .background(PurpleElectric.copy(alpha = 0.12f), RoundedCornerShape(sm))
-            .border(1.dp, PurpleElectric.copy(alpha = 0.5f), RoundedCornerShape(sm))
-            .padding(horizontal = inline, vertical = xxs),
+            .background(VantaPurpleElectric.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+            .border(1.dp, VantaPurpleElectric.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(5.dp)
-                .background(Cyan, RoundedCornerShape(xs)),
+                .background(VantaCyan, RoundedCornerShape(3.dp)),
         )
-        Spacer(Modifier.width(xs))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = label,
-            color = Cyan,
+            color = VantaCyan,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
@@ -138,25 +100,23 @@ fun VantaWordmark(
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         VantaMark(size = markSize)
-        Spacer(Modifier.width(group))
+        Spacer(Modifier.width(9.dp))
         Column(verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "VANTA",
-                    color = TextPrimary,
+                    color = VantaText,
                     fontSize = textSize.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.6.sp,
                 )
-                if (showLive) {
-                    Spacer(Modifier.width(inline))
-                    LiveBadge()
-                }
+                Spacer(Modifier.width(6.dp))
+                LiveBadge()
             }
             if (showSlogan) {
                 Text(
                     text = "Your stream. Your vision.",
-                    color = Cyan.copy(alpha = 0.75f),
+                    color = VantaCyan.copy(alpha = 0.75f),
                     fontSize = 9.sp,
                     letterSpacing = 0.4.sp,
                 )

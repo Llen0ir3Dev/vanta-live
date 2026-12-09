@@ -1,6 +1,7 @@
 package com.vanta.live.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,9 +34,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vanta.live.model.Scene
 import com.vanta.live.model.SourceConfig
 import com.vanta.live.model.SourceType
-import com.vanta.live.ui.components.*
-import com.vanta.live.ui.theme.*
-import kotlin.math.roundToInt
+import com.vanta.live.ui.components.EmptyState
+import com.vanta.live.ui.components.Glyph
+import com.vanta.live.ui.components.MiniChip
+import com.vanta.live.ui.components.ScreenHeader
+import com.vanta.live.ui.components.SectionLabel
+import com.vanta.live.ui.components.SourceTypeBadge
+import com.vanta.live.ui.components.VantaButton
+import com.vanta.live.ui.components.VantaIcon
+import com.vanta.live.ui.components.VantaIconButton
+import com.vanta.live.ui.components.sourceAccent
+import com.vanta.live.ui.theme.VantaBorder
+import com.vanta.live.ui.theme.VantaCyan
+import com.vanta.live.ui.theme.VantaFaint
+import com.vanta.live.ui.theme.VantaMuted
+import com.vanta.live.ui.theme.VantaPurple
+import com.vanta.live.ui.theme.VantaSurface
+import com.vanta.live.ui.theme.VantaSurfaceElevated
+import com.vanta.live.ui.theme.VantaText
 
 private data class SourceCategory(
     val type: SourceType,
@@ -84,15 +100,9 @@ fun SourcesScreen(
     val selectedSource = scene?.sources?.firstOrNull { it.id == selectedSourceId }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Background),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            bottom = huge,
-            start = screen,
-            end = screen,
-        ),
-        verticalArrangement = Arrangement.spacedBy(section),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             ScreenHeader(
@@ -102,23 +112,27 @@ fun SourcesScreen(
                     VantaButton(
                         text = "Add",
                         onClick = { showAddSheet = true },
-                        variant = ButtonVariant.Primary,
-                        size = ButtonSize.Small,
-                        leadingIcon = { VantaIcon(Glyph.ADD, Modifier.size(16.dp), TextInverse) },
+                        glyph = Glyph.ADD,
                     )
                 },
             )
         }
-
         item {
-            VantaSection(
-                title = "Source Library",
-                subtitle = "Tap to add a layer to the active scene",
-            ) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SectionLabel(
+                    text = "Source library",
+                    trailing = {
+                        MiniChip(
+                            text = "Tap to add",
+                            color = VantaCyan,
+                        )
+                    },
+                )
+                Spacer(Modifier.height(8.dp))
                 sourceCategories.chunked(3).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(inlineSm),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         row.forEach { category ->
                             SourceCategoryTile(
@@ -140,28 +154,29 @@ fun SourcesScreen(
                             Spacer(Modifier.weight(1f))
                         }
                     }
-                    Spacer(Modifier.height(group))
+                    Spacer(Modifier.height(8.dp))
                 }
-                VantaText(
+                Text(
                     text = "Planned categories are disabled until their capture pipeline ships.",
-                    style = labelSmall,
-                    color = TextDisabled,
+                    color = VantaFaint,
+                    fontSize = 9.sp,
                 )
             }
         }
-
         item {
-            VantaSection(
-                title = scene?.let { "Layers in ${it.name}" } ?: "Layers",
-                trailing = {
-                    (scene?.sources?.count { !it.type.isCanvas } ?: 0).let { count ->
-                        VantaChip(text = "$count overlays", variant = ChipVariant.Default)
-                    }
-                },
-            ) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SectionLabel(
+                    text = scene?.let { "Layers in ${it.name}" } ?: "Layers",
+                    trailing = {
+                        (scene?.sources?.count { !it.type.isCanvas } ?: 0).let { count ->
+                            MiniChip(text = "$count overlays", color = VantaMuted)
+                        }
+                    },
+                )
+                Spacer(Modifier.height(6.dp))
                 if (scene == null) {
                     EmptyState(
-                        icon = { VantaIcon(Glyph.SCENES, Modifier.size(24.dp), Purple) },
+                        glyph = Glyph.SCENES,
                         title = "No active scene",
                         body = "Create a scene from the Scenes tab first.",
                     )
@@ -178,12 +193,12 @@ fun SourcesScreen(
                 }
             }
         }
-
         item {
-            InfoBanner(
-                message = "Tap a layer to edit its transform, crop and properties. Reordering here is the same z-order used on the program stage.",
-                variant = InfoVariant.Info,
-            )
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                com.vanta.live.ui.components.InfoNote(
+                    text = "Tap a layer to edit its transform, crop and properties. Reordering here is the same z-order used on the program stage.",
+                )
+            }
         }
     }
 
@@ -226,14 +241,12 @@ fun SourcesScreen(
         ConfirmDialog(
             title = "Delete ${target.name}?",
             message = "The layer is removed from this scene. This cannot be undone.",
-            confirmLabel = "Delete",
             onConfirm = {
                 vm.removeSource(target.id)
                 deleteTarget = null
                 onSelectSource(null)
             },
             onDismiss = { deleteTarget = null },
-            destructive = true,
         )
     }
 }
@@ -247,43 +260,41 @@ private fun SourceCategoryTile(
     val accent = sourceAccent(category.type)
     Column(
         modifier = modifier
-            .alpha(if (category.available) 1f else 0.45f)
-            .clip(RoundedCornerShape(card))
-            .background(Surface)
+            .alpha(if (category.available) 1f else 0.55f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(VantaSurface)
             .border(
                 1.dp,
-                if (category.available) accent.copy(alpha = 0.2f) else Border,
-                RoundedCornerShape(card),
+                if (category.available) accent.copy(alpha = 0.22f) else VantaBorder,
+                RoundedCornerShape(14.dp),
             )
             .clickable(enabled = category.available && category.type != SourceType.SCREEN, onClick = onClick)
-            .padding(group),
+            .padding(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SourceTypeBadge(category.type, size = 36.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SourceTypeBadge(category.type)
+            Spacer(Modifier.weight(1f))
             if (!category.available) {
-                Spacer(Modifier.weight(1f))
-                VantaIcon(Glyph.LOCK, Modifier.size(14.dp), TextDisabled)
+                VantaIcon(Glyph.LOCK, Modifier.size(11.dp), VantaFaint)
             }
         }
-        Spacer(Modifier.height(group))
-        VantaText(
+        Spacer(Modifier.height(7.dp))
+        Text(
             text = category.title,
-            style = labelLarge,
-            color = TextPrimary,
+            color = VantaText,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        VantaText(
+        Text(
             text = when {
                 category.type == SourceType.SCREEN -> "Always on"
                 category.available -> category.body
                 else -> "Planned"
             },
-            style = labelSmall,
-            color = if (category.available) TextSecondary else TextDisabled,
+            color = if (category.available) VantaMuted else VantaFaint,
+            fontSize = 8.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -301,106 +312,109 @@ private fun LayerManager(
     onDelete: (SourceConfig) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(xs),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(VantaSurfaceElevated)
+            .border(1.dp, VantaBorder, RoundedCornerShape(14.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         scene.sources.firstOrNull { it.type.isCanvas }?.let { canvas ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = xs),
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SourceTypeBadge(canvas.type, size = 28.dp)
-                Spacer(Modifier.width(inlineSm))
-                Column(modifier = Modifier.weight(1f)) {
-                    VantaText(text = "Screen Capture", style = labelLarge, color = TextPrimary)
-                    VantaText(text = "Fixed program canvas", style = labelSmall, color = TextTertiary)
+                SourceTypeBadge(canvas.type)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Screen Capture", color = VantaText, fontSize = 12.sp)
+                    Text("Fixed program canvas", color = VantaFaint, fontSize = 9.sp)
                 }
-                VantaChip(text = "Locked", variant = ChipVariant.Default)
+                MiniChip(text = "Locked", color = VantaMuted)
             }
-            Divider(color = Border.copy(alpha = 0.5f))
-        }
-
-        val display = scene.sources.filterNot { it.type.isCanvas }.reversed()
-        if (display.isEmpty()) {
-            VantaText(
-                text = "No overlay layers yet. Add a source above.",
-                style = bodySmall,
-                color = TextTertiary,
-                modifier = Modifier.padding(vertical = group).fillMaxWidth(),
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(VantaBorder.copy(alpha = 0.6f)),
             )
         }
-
+        val display = scene.sources.filterNot { it.type.isCanvas }.reversed()
+        if (display.isEmpty()) {
+            Text(
+                text = "No overlay layers yet. Add a source above.",
+                color = VantaMuted,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        }
         display.forEachIndexed { displayIndex, source ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(md))
-                    .background(if (source.id == selectedSourceId) Purple.copy(alpha = 0.1f) else Color.Transparent)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (source.id == selectedSourceId) {
+                            VantaPurple.copy(alpha = 0.16f)
+                        } else {
+                            androidx.compose.ui.graphics.Color.Transparent
+                        },
+                    )
                     .clickable { onSelect(source.id) }
-                    .padding(vertical = xs, horizontal = xs),
+                    .padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VantaIcon(Glyph.DRAG, Modifier.size(14.dp), TextDisabled)
-                Spacer(Modifier.width(inlineSm))
-                SourceTypeBadge(source.type, size = 28.dp)
-                Spacer(Modifier.width(inlineSm))
-                Column(modifier = Modifier.weight(1f)) {
-                    VantaText(
+                VantaIcon(Glyph.DRAG, Modifier.size(14.dp), VantaFaint)
+                Spacer(Modifier.width(5.dp))
+                SourceTypeBadge(source.type)
+                Spacer(Modifier.width(7.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
                         text = source.name,
-                        style = labelMedium,
-                        color = if (source.visible) TextPrimary else TextTertiary,
+                        color = if (source.visible) VantaText else VantaMuted,
+                        fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    VantaText(text = source.type.title, style = labelSmall, color = TextDisabled)
+                    Text(source.type.title, color = VantaFaint, fontSize = 8.sp)
                 }
                 VantaIconButton(
-                    onClick = { onToggleVisible(source.id, !source.visible) },
-                    variant = if (source.visible) IconButtonVariant.Tonal else IconButtonVariant.Ghost,
+                    glyph = if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
                     contentDescription = if (source.visible) "Hide layer" else "Show layer",
-                ) {
-                    VantaIcon(
-                        if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
-                        Modifier.size(18.dp),
-                        if (source.visible) Cyan else TextTertiary,
-                    )
-                }
+                    onClick = { onToggleVisible(source.id, !source.visible) },
+                    size = 28.dp,
+                    active = source.visible,
+                )
                 VantaIconButton(
-                    onClick = { onToggleLock(source.id, !source.locked) },
-                    variant = if (source.locked) IconButtonVariant.Tonal else IconButtonVariant.Ghost,
+                    glyph = if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
                     contentDescription = if (source.locked) "Unlock layer" else "Lock layer",
-                ) {
-                    VantaIcon(
-                        if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
-                        Modifier.size(18.dp),
-                        if (source.locked) Cyan else TextTertiary,
-                    )
-                }
+                    onClick = { onToggleLock(source.id, !source.locked) },
+                    size = 28.dp,
+                )
                 VantaIconButton(
-                    onClick = { onMove(displayIndex, displayIndex - 1) },
-                    enabled = displayIndex > 0,
-                    variant = IconButtonVariant.Standard,
+                    glyph = Glyph.ARROW_UP,
                     contentDescription = "Move layer up",
-                ) {
-                    VantaIcon(Glyph.ARROW_UP, Modifier.size(16.dp), TextSecondary)
-                }
+                    onClick = { onMove(displayIndex, displayIndex - 1) },
+                    size = 26.dp,
+                    enabled = displayIndex > 0,
+                )
                 VantaIconButton(
-                    onClick = { onMove(displayIndex, displayIndex + 1) },
-                    enabled = displayIndex < display.lastIndex,
-                    variant = IconButtonVariant.Standard,
+                    glyph = Glyph.ARROW_DOWN,
                     contentDescription = "Move layer down",
-                ) {
-                    VantaIcon(Glyph.ARROW_DOWN, Modifier.size(16.dp), TextSecondary)
-                }
+                    onClick = { onMove(displayIndex, displayIndex + 1) },
+                    size = 26.dp,
+                    enabled = displayIndex < display.lastIndex,
+                )
                 VantaIconButton(
-                    onClick = { onDelete(source) },
-                    variant = IconButtonVariant.Destructive,
+                    glyph = Glyph.DELETE,
                     contentDescription = "Delete layer",
-                ) {
-                    VantaIcon(Glyph.DELETE, Modifier.size(18.dp), Live)
-                }
+                    onClick = { onDelete(source) },
+                    size = 26.dp,
+                    tint = VantaMuted,
+                )
             }
         }
     }

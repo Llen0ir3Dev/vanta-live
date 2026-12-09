@@ -1,6 +1,7 @@
 package com.vanta.live.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,21 +39,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vanta.live.model.AudioSource
 import com.vanta.live.model.Scene
 import com.vanta.live.model.SourceConfig
+import com.vanta.live.model.SourceType
 import com.vanta.live.model.StudioProject
 import com.vanta.live.model.VideoPreset
 import com.vanta.live.recording.AudioLevelBus
 import com.vanta.live.recording.RecordingPhase
 import com.vanta.live.recording.RecordingState
-import com.vanta.live.streaming.StreamPhase
-import com.vanta.live.streaming.StreamState
-import com.vanta.live.streaming.StreamViewModel
-import com.vanta.live.streaming.StreamTransportControls
-import com.vanta.live.ui.components.*
-import com.vanta.live.ui.theme.*
+import com.vanta.live.ui.components.AudioMeter
+import com.vanta.live.ui.components.Glyph
+import com.vanta.live.ui.components.GradientActionButton
+import com.vanta.live.ui.components.InfoNote
+import com.vanta.live.ui.components.MiniChip
+import com.vanta.live.ui.components.SectionLabel
+import com.vanta.live.ui.components.SourceTypeBadge
+import com.vanta.live.ui.components.StatPill
+import com.vanta.live.ui.components.StatusPill
+import com.vanta.live.ui.components.ToolButton
+import com.vanta.live.ui.components.VantaIcon
+import com.vanta.live.ui.components.VantaIconButton
+import com.vanta.live.ui.components.VantaPanel
+import com.vanta.live.ui.components.VantaSlider
+import com.vanta.live.ui.components.VantaWordmark
+import com.vanta.live.ui.components.formatBytes
+import com.vanta.live.ui.components.formatDuration
+import com.vanta.live.ui.components.percentString
+import com.vanta.live.ui.components.rememberDeviceStats
+import com.vanta.live.ui.theme.VantaBorder
+import com.vanta.live.ui.theme.VantaCyan
+import com.vanta.live.ui.theme.VantaFaint
+import com.vanta.live.ui.theme.VantaGradients
+import com.vanta.live.ui.theme.VantaLive
+import com.vanta.live.ui.theme.VantaMuted
+import com.vanta.live.ui.theme.VantaPurple
+import com.vanta.live.ui.theme.VantaSuccess
+import com.vanta.live.ui.theme.VantaSurface
+import com.vanta.live.ui.theme.VantaSurfaceHigh
+import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.theme.VantaWarning
 import kotlin.math.roundToInt
 
 @Composable
@@ -61,11 +92,9 @@ fun StudioScreen(
     onEditScene: () -> Unit,
     onOpenSettings: () -> Unit,
     onStartRecording: () -> Unit,
-    onStartStreaming: () -> Unit,
 ) {
     val project by vm.project.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
-    val streamState by vm.streamViewModel.streamState.collectAsStateWithLifecycle()
     val audioLevel by AudioLevelBus.level.collectAsStateWithLifecycle()
     val stats = rememberDeviceStats()
     val scene = project.activeScene
@@ -82,12 +111,7 @@ fun StudioScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight && maxWidth > 620.dp
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
+        Column(Modifier.fillMaxSize()) {
             StudioHeader(
                 recording = recording,
                 preset = vm.effectivePreset,
@@ -95,19 +119,18 @@ fun StudioScreen(
                 batteryCharging = stats.batteryCharging,
                 onOpenSettings = onOpenSettings,
             )
-
             if (wide) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = screen, vertical = section),
-                    horizontalArrangement = Arrangement.spacedBy(section),
+                        .padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(
                         modifier = Modifier
                             .weight(1.3f)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(section),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PreviewCard(
                             scene = scene,
@@ -123,14 +146,12 @@ fun StudioScreen(
                             recording = recording,
                             project = project,
                             preset = vm.effectivePreset,
-                            streamVm = vm.streamViewModel,
-                            streamState = streamState,
                             onStartRecording = onStartRecording,
                             onPause = vm::pauseRecording,
                             onResume = vm::resumeRecording,
                             onStop = vm::stopRecording,
                             onToggleMute = vm::toggleRecordingMute,
-                            onGoLive = onStartStreaming,
+                            onGoLive = { infoDialog = "goLive" },
                             onCamera = { infoDialog = "camera" },
                             onOpenSettings = onOpenSettings,
                             onDismissError = vm::dismissRecordingError,
@@ -140,13 +161,13 @@ fun StudioScreen(
                             onActivate = vm::setActiveScene,
                             onAdd = { showNewScene = true },
                         )
-                        Spacer(Modifier.height(xxl))
+                        Spacer(Modifier.height(18.dp))
                     }
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(section),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         SourcesPanel(
                             scene = scene,
@@ -166,21 +187,22 @@ fun StudioScreen(
                             onOpenSettings = onOpenSettings,
                         )
                         PerformanceCard(stats = stats, report = vm.encoderReport)
-                        Spacer(Modifier.height(xxl))
+                        InfoNote(
+                            text = "Screen recording captures the whole display. Keep VANTA on screen while recording to include these overlays in the video.",
+                        )
+                        Spacer(Modifier.height(18.dp))
                     }
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Background),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = screen,
-                        end = screen,
-                        top = inline,
-                        bottom = huge,
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 4.dp,
+                        bottom = 20.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(section),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
                         PreviewCard(
@@ -199,14 +221,12 @@ fun StudioScreen(
                             recording = recording,
                             project = project,
                             preset = vm.effectivePreset,
-                            streamVm = vm.streamViewModel,
-                            streamState = streamState,
                             onStartRecording = onStartRecording,
                             onPause = vm::pauseRecording,
                             onResume = vm::resumeRecording,
                             onStop = vm::stopRecording,
                             onToggleMute = vm::toggleRecordingMute,
-                            onGoLive = onStartStreaming,
+                            onGoLive = { infoDialog = "goLive" },
                             onCamera = { infoDialog = "camera" },
                             onOpenSettings = onOpenSettings,
                             onDismissError = vm::dismissRecordingError,
@@ -241,15 +261,20 @@ fun StudioScreen(
                         )
                     }
                     item { PerformanceCard(stats = stats, report = vm.encoderReport) }
+                    item {
+                        InfoNote(
+                            text = "Screen recording captures the whole display. Keep VANTA on screen while recording to include these overlays in the video.",
+                        )
+                    }
                 }
             }
         }
     }
 
     if (fullscreen && scene != null) {
-        androidx.compose.ui.window.Dialog(
+        Dialog(
             onDismissRequest = { fullscreen = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(
                 modifier = Modifier
@@ -261,17 +286,18 @@ fun StudioScreen(
                     scene = scene,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = inline),
+                        .padding(horizontal = 6.dp),
                 )
                 VantaIconButton(
-                    onClick = { fullscreen = false },
+                    glyph = Glyph.CLOSE,
                     contentDescription = "Close fullscreen preview",
-                    variant = IconButtonVariant.Ghost,
-                    tint = TextPrimary,
-                    size = IconButtonSize.Medium,
-                ) {
-                    VantaIcon(Glyph.CLOSE, Modifier.size(20.dp), TextPrimary)
-                }
+                    onClick = { fullscreen = false },
+                    tint = VantaText,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                )
             }
         }
     }
@@ -325,66 +351,52 @@ private fun StudioHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = screen, vertical = group),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         VantaWordmark(markSize = 28.dp, textSize = 17, showSlogan = false)
         Spacer(Modifier.weight(1f))
-        
         val status = when (recording.phase) {
-            RecordingPhase.RECORDING -> StatusState.Recording
-            RecordingPhase.PAUSED -> StatusState.Warning
-            RecordingPhase.PREPARING -> StatusState.Connecting
-            RecordingPhase.STOPPING -> StatusState.Connecting
-            RecordingPhase.ERROR -> StatusState.Error
-            else -> StatusState.Idle
+            RecordingPhase.RECORDING -> "REC" to VantaLive
+            RecordingPhase.PAUSED -> "PAUSED" to VantaWarning
+            RecordingPhase.PREPARING -> "STARTING" to VantaCyan
+            RecordingPhase.STOPPING -> "SAVING" to VantaCyan
+            RecordingPhase.ERROR -> "ERROR" to VantaLive
+            else -> "READY" to VantaCyan
         }
-        val statusText = when (recording.phase) {
-            RecordingPhase.RECORDING -> "REC"
-            RecordingPhase.PAUSED -> "PAUSED"
-            RecordingPhase.PREPARING -> "STARTING"
-            RecordingPhase.STOPPING -> "SAVING"
-            RecordingPhase.ERROR -> "ERROR"
-            else -> "READY"
-        }
-        VantaStatusChip(text = statusText, state = status)
-
-        Spacer(Modifier.width(xs))
-        
+        StatusPill(text = status.first, color = status.second)
+        Spacer(Modifier.width(6.dp))
         val resolution = if (recording.width > 0 && recording.height > 0) {
             "${recording.height}p${recording.frameRate}"
         } else {
             preset.label
         }
         StatPill(label = "OUT", value = resolution)
-
         if (batteryPercent >= 0) {
-            Spacer(Modifier.width(xs))
+            Spacer(Modifier.width(6.dp))
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(pill))
-                    .background(SurfaceHover)
-                    .border(1.dp, Border, RoundedCornerShape(pill))
-                    .padding(horizontal = group, vertical = xs),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(VantaSurfaceHigh.copy(alpha = 0.65f))
+                    .border(1.dp, VantaBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VantaIcon(Glyph.BATTERY, Modifier.size(14.dp), TextTertiary)
-                Spacer(Modifier.width(xxs))
-                VantaText(
+                VantaIcon(Glyph.BATTERY, Modifier.size(14.dp), VantaMuted)
+                Spacer(Modifier.width(3.dp))
+                Text(
                     text = "$batteryPercent%${if (batteryCharging) "+" else ""}",
-                    style = monoSmall,
-                    color = Cyan,
+                    color = VantaCyan,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
-
         VantaIconButton(
-            onClick = onOpenSettings,
+            glyph = Glyph.SETTINGS,
             contentDescription = "Settings",
-            variant = IconButtonVariant.Standard,
-        ) {
-            VantaIcon(Glyph.SETTINGS, Modifier.size(20.dp), TextSecondary)
-        }
+            onClick = onOpenSettings,
+        )
     }
 }
 
@@ -399,42 +411,35 @@ private fun PreviewCard(
     onFullscreen: () -> Unit,
     onEditScene: () -> Unit,
 ) {
-    VantaCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            VantaChip(text = "Program", variant = ChipVariant.Info)
-            Spacer(Modifier.width(inlineSm))
-            VantaText(
+    VantaPanel(contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MiniChip(text = "Program", color = VantaCyan)
+            Spacer(Modifier.width(8.dp))
+            Text(
                 text = scene?.name ?: "No scene",
-                style = titleSmall,
-                color = TextPrimary,
-                modifier = Modifier.weight(1f),
+                color = VantaText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             if (recording.isActive) {
-                VantaStatusChip(text = "REC", state = StatusState.Recording)
-                Spacer(Modifier.width(xxs))
+                MiniChip(text = "REC", color = VantaLive)
+                Spacer(Modifier.width(4.dp))
             }
             VantaIconButton(
-                onClick = onEditScene,
+                glyph = Glyph.EDIT,
                 contentDescription = "Open scene editor",
-                variant = IconButtonVariant.Standard,
-            ) {
-                VantaIcon(Glyph.EDIT, Modifier.size(18.dp), TextSecondary)
-            }
+                onClick = onEditScene,
+            )
             VantaIconButton(
-                onClick = onFullscreen,
+                glyph = Glyph.FULLSCREEN,
                 contentDescription = "Fullscreen preview",
-                variant = IconButtonVariant.Standard,
-            ) {
-                VantaIcon(Glyph.FULLSCREEN, Modifier.size(18.dp), TextSecondary)
-            }
+                onClick = onFullscreen,
+            )
         }
-        Spacer(Modifier.height(group))
-
+        Spacer(Modifier.height(8.dp))
         if (scene != null) {
             StagePreview(
                 scene = scene,
@@ -450,22 +455,20 @@ private fun PreviewCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)
-                    .clip(RoundedCornerShape(card))
-                    .background(Surface),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(VantaSurface),
                 contentAlignment = Alignment.Center,
             ) {
-                VantaText(text = "Create a scene to begin", style = bodyMedium, color = TextTertiary)
+                Text("Create a scene to begin", color = VantaMuted, fontSize = 12.sp)
             }
         }
-
-        Spacer(Modifier.height(group))
-
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(inlineSm),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            StatPill(label = "Res", value = preset.label, variant = StatVariant.Subtle)
+            StatPill(label = "Res", value = preset.label)
             StatPill(
                 label = "FPS",
                 value = if (recording.isActive && recording.fps > 0) {
@@ -473,25 +476,25 @@ private fun PreviewCard(
                 } else {
                     preset.frameRate.toString()
                 },
-                accent = Cyan,
-                variant = StatVariant.Subtle,
+                accent = VantaCyan,
             )
             if (recording.isActive) {
-                StatPill(label = "Rate", value = "${recording.bitrateKbps} kb/s", accent = Cyan, variant = StatVariant.Subtle)
-                StatPill(label = "Size", value = formatBytes(recording.sizeBytes), variant = StatVariant.Subtle)
+                StatPill(label = "Rate", value = "${recording.bitrateKbps} kb/s", accent = VantaCyan)
+                StatPill(label = "Size", value = formatBytes(recording.sizeBytes))
             } else {
                 StatPill(
                     label = "Layers",
                     value = (scene?.sources?.count { !it.type.isCanvas } ?: 0).toString(),
-                    variant = StatVariant.Subtle,
                 )
             }
             Spacer(Modifier.weight(1f))
             if (recording.isActive) {
-                VantaText(
+                Text(
                     text = formatDuration(recording.elapsedMs),
-                    style = monoLarge,
-                    color = Live,
+                    color = VantaLive,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -503,8 +506,6 @@ private fun TransportCard(
     recording: RecordingState,
     project: StudioProject,
     preset: VideoPreset,
-    streamVm: StreamViewModel,
-    streamState: StreamState,
     onStartRecording: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -515,210 +516,136 @@ private fun TransportCard(
     onOpenSettings: () -> Unit,
     onDismissError: () -> Unit,
 ) {
-    val isStreaming = streamState.isActive
-    val isStreamConfigured = streamVm.validateConfig()
-
-    VantaCard {
-        VantaSection(
-            title = "Broadcast Controls",
+    VantaPanel {
+        SectionLabel(
+            text = "Broadcast controls",
             trailing = {
-                val (state, text) = when {
-                    isStreaming -> StatusState.Recording to "LIVE"
-                    recording.phase == RecordingPhase.RECORDING -> StatusState.Recording to "Live to file"
-                    recording.phase == RecordingPhase.PAUSED -> StatusState.Warning to "Paused"
-                    recording.phase == RecordingPhase.PREPARING -> StatusState.Connecting to "Starting"
-                    recording.phase == RecordingPhase.STOPPING -> StatusState.Connecting to "Finalising"
-                    recording.phase == RecordingPhase.ERROR -> StatusState.Error to "Error"
-                    streamState.phase == StreamPhase.CONNECTING || streamState.phase == StreamPhase.RECONNECTING -> StatusState.Connecting to "Connecting"
-                    streamState.phase == StreamPhase.ERROR -> StatusState.Error to "Stream Error"
-                    else -> StatusState.Idle to "Standby"
+                when (recording.phase) {
+                    RecordingPhase.RECORDING -> MiniChip(text = "Live to file", color = VantaLive)
+                    RecordingPhase.PAUSED -> MiniChip(text = "Paused", color = VantaWarning)
+                    RecordingPhase.PREPARING -> MiniChip(text = "Starting", color = VantaCyan)
+                    RecordingPhase.STOPPING -> MiniChip(text = "Finalising", color = VantaCyan)
+                    RecordingPhase.ERROR -> MiniChip(text = "Error", color = VantaLive)
+                    else -> MiniChip(text = "Standby", color = VantaMuted)
                 }
-                VantaStatusChip(text = text, state = state)
             },
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(group),
-            ) {
-                RecordControl(
-                    recording = recording,
-                    onClick = if (recording.isActive) onStop else onStartRecording,
-                )
-
-                Column(modifier = Modifier.weight(1f)) {
-                    val title = when {
-                        isStreaming -> "Streaming to ${streamState.health?.statusMessage ?: "server"}"
-                        recording.phase == RecordingPhase.RECORDING -> "Recording"
-                        recording.phase == RecordingPhase.PAUSED -> "Paused"
-                        recording.phase == RecordingPhase.PREPARING -> "Preparing capture"
-                        recording.phase == RecordingPhase.STOPPING -> "Saving MP4"
-                        recording.phase == RecordingPhase.ERROR -> "Capture error"
-                        streamState.phase == StreamPhase.CONNECTING -> "Connecting to stream..."
-                        streamState.phase == StreamPhase.RECONNECTING -> "Reconnecting..."
-                        streamState.phase == StreamPhase.ERROR -> "Stream error"
-                        else -> "Ready"
-                    }
-                    VantaText(
-                        text = title,
-                        style = titleMedium,
-                        color = when {
-                            isStreaming -> Purple
-                            recording.phase == RecordingPhase.ERROR -> Live
-                            streamState.phase == StreamPhase.ERROR -> Live
-                            else -> TextPrimary
-                        },
-                    )
-                    val detail = when {
-                        isStreaming -> {
-                            val h = streamState.health
-                            if (h != null) {
-                                "${h.videoBitrateKbps} kbps • ${h.fps} fps • ${h.rttMs}ms RTT • ${formatDuration(streamState.elapsedMs)}"
-                            } else {
-                                "${formatDuration(streamState.elapsedMs)}"
-                            }
-                        }
-                        recording.phase == RecordingPhase.ERROR ->
-                            recording.error ?: "The encoder stopped unexpectedly."
-                        recording.isActive ->
-                            "${formatDuration(recording.elapsedMs)}  •  ${recording.width}×${recording.height} @ ${recording.frameRate}fps"
-                        streamState.phase == StreamPhase.ERROR ->
-                            streamState.error ?: "Stream connection failed"
-                        else ->
-                            "${preset.label} • ${project.settings.audioSource.label} • ${project.settings.audioBitrateKbps} kbps"
-                    }
-                    VantaText(
-                        text = detail,
-                        style = bodySmall,
-                        color = TextTertiary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (recording.isBusy || streamState.phase == StreamPhase.CONNECTING || streamState.phase == StreamPhase.RECONNECTING) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = if (isStreaming || streamState.phase == StreamPhase.CONNECTING) Purple else Cyan,
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
-
-            if (recording.phase == RecordingPhase.ERROR) {
-                Spacer(Modifier.height(group))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    VantaText(
-                        text = recording.error ?: "Unknown capture error",
-                        style = bodySmall,
-                        color = TextTertiary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    VantaButton(
-                        text = "Dismiss",
-                        onClick = onDismissError,
-                        variant = ButtonVariant.Ghost,
-                        size = ButtonSize.Small,
-                    )
-                }
-            }
-            if (streamState.phase == StreamPhase.ERROR) {
-                Spacer(Modifier.height(group))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    VantaText(
-                        text = streamState.error ?: "Unknown stream error",
-                        style = bodySmall,
-                        color = TextTertiary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    VantaButton(
-                        text = "Dismiss",
-                        onClick = { streamVm.dismissStreamError() },
-                        variant = ButtonVariant.Ghost,
-                        size = ButtonSize.Small,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(group))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(inlineSm),
-            ) {
-                VantaIconButton(
-                    onClick = if (recording.phase == RecordingPhase.PAUSED) onResume else onPause,
-                    enabled = recording.isActive,
-                    variant = if (recording.phase == RecordingPhase.PAUSED) IconButtonVariant.Tonal else IconButtonVariant.Standard,
-                    contentDescription = if (recording.phase == RecordingPhase.PAUSED) "Resume" else "Pause",
-                ) {
-                    VantaIcon(
-                        if (recording.phase == RecordingPhase.PAUSED) Glyph.PLAY else Glyph.PAUSE,
-                        Modifier.size(20.dp),
-                        if (recording.phase == RecordingPhase.PAUSED) Warning else TextSecondary,
-                    )
-                }
-                VantaIconButton(
-                    onClick = onToggleMute,
-                    enabled = recording.isActive && recording.audioEnabled,
-                    variant = if (recording.muted) IconButtonVariant.Destructive else IconButtonVariant.Tonal,
-                    contentDescription = if (recording.muted) "Unmute" else "Mute",
-                ) {
-                    VantaIcon(
-                        if (recording.muted) Glyph.MIC_OFF else Glyph.MIC,
-                        Modifier.size(20.dp),
-                        if (recording.muted) Live else Success,
-                    )
-                }
-                VantaIconButton(
-                    onClick = onCamera,
-                    enabled = !recording.isRunningOrBusy && !isStreaming,
-                    variant = IconButtonVariant.Standard,
-                    contentDescription = "Camera",
-                ) {
-                    VantaIcon(Glyph.CAMERA, Modifier.size(20.dp), TextSecondary)
-                }
-                VantaIconButton(
-                    onClick = onOpenSettings,
-                    enabled = !recording.isRunningOrBusy && !isStreaming,
-                    variant = IconButtonVariant.Standard,
-                    contentDescription = "Setup",
-                ) {
-                    VantaIcon(Glyph.SETTINGS, Modifier.size(20.dp), TextSecondary)
-                }
-                VantaIconButton(
-                    onClick = if (isStreaming) { streamVm.stopStreaming() } else onStop,
-                    enabled = recording.isActive || isStreaming,
-                    variant = IconButtonVariant.Destructive,
-                    contentDescription = if (isStreaming) "Stop Stream" else "Stop",
-                ) {
-                    VantaIcon(Glyph.STOP, Modifier.size(20.dp), Live)
-                }
-            }
-
-            Spacer(Modifier.height(group))
-
-            // Stream transport controls (replaces Go Live button)
-            StreamTransportControls(
-                vm = streamVm,
-                onOpenStreamSettings = { onOpenSettings() },
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RecordControl(
+                recording = recording,
+                onClick = if (recording.isActive) onStop else onStartRecording,
             )
-
-            Spacer(Modifier.height(xs))
-            if (!isStreamConfigured) {
-                VantaText(
-                    text = "Configure stream in Stream tab to enable Go Live",
-                    style = labelSmall,
-                    color = TextDisabled,
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                val title = when (recording.phase) {
+                    RecordingPhase.RECORDING -> "Recording"
+                    RecordingPhase.PAUSED -> "Paused"
+                    RecordingPhase.PREPARING -> "Preparing capture"
+                    RecordingPhase.STOPPING -> "Saving MP4"
+                    RecordingPhase.ERROR -> "Capture error"
+                    else -> "Ready to record"
+                }
+                Text(
+                    text = title,
+                    color = if (recording.phase == RecordingPhase.ERROR) VantaLive else VantaText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                val detail = when {
+                    recording.phase == RecordingPhase.ERROR ->
+                        recording.error ?: "The encoder stopped unexpectedly."
+                    recording.isActive ->
+                        "${formatDuration(recording.elapsedMs)}  •  ${recording.width}×${recording.height} @ ${recording.frameRate}fps"
+                    else ->
+                        "${preset.label} • ${project.settings.audioSource.label} • ${project.settings.audioBitrateKbps} kbps"
+                }
+                Text(
+                    text = detail,
+                    color = VantaMuted,
+                    fontSize = 10.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (recording.isBusy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    color = VantaCyan,
+                    strokeWidth = 2.dp,
                 )
             }
         }
+        if (recording.phase == RecordingPhase.ERROR) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = recording.error ?: "Unknown capture error",
+                    color = VantaMuted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                com.vanta.live.ui.components.VantaButton(
+                    text = "Dismiss",
+                    onClick = onDismissError,
+                    primary = false,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            ToolButton(
+                glyph = if (recording.phase == RecordingPhase.PAUSED) Glyph.PLAY else Glyph.PAUSE,
+                label = if (recording.phase == RecordingPhase.PAUSED) "Resume" else "Pause",
+                onClick = if (recording.phase == RecordingPhase.PAUSED) onResume else onPause,
+                enabled = recording.isActive,
+                active = recording.phase == RecordingPhase.PAUSED,
+                accent = VantaWarning,
+            )
+            ToolButton(
+                glyph = if (recording.muted) Glyph.MIC_OFF else Glyph.MIC,
+                label = if (recording.muted) "Unmute" else "Mute",
+                onClick = onToggleMute,
+                enabled = recording.isActive && recording.audioEnabled,
+                active = recording.muted,
+                accent = VantaLive,
+            )
+            ToolButton(
+                glyph = Glyph.CAMERA,
+                label = "Camera",
+                onClick = onCamera,
+                enabled = !recording.isRunningOrBusy,
+            )
+            ToolButton(
+                glyph = Glyph.SETTINGS,
+                label = "Setup",
+                onClick = onOpenSettings,
+                enabled = !recording.isRunningOrBusy,
+            )
+            ToolButton(
+                glyph = Glyph.STOP,
+                label = "Stop",
+                onClick = onStop,
+                enabled = recording.isActive,
+                accent = VantaLive,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        GradientActionButton(
+            text = "Go Live",
+            onClick = onGoLive,
+            glyph = Glyph.SIGNAL,
+            badge = "PLANNED",
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = "Local recording is fully functional. RTMP/WebRTC streaming arrives in a later milestone.",
+            color = VantaFaint,
+            fontSize = 9.sp,
+        )
     }
 }
 
@@ -726,23 +653,15 @@ private fun TransportCard(
 private fun RecordControl(recording: RecordingState, onClick: () -> Unit) {
     val active = recording.isActive
     val busy = recording.isBusy
-    
     Box(
         modifier = Modifier
-            .size(64.dp)
+            .size(62.dp)
             .clip(CircleShape)
             .background(
                 if (active) {
-                    Brush.radialGradient(
-                        colors = listOf(Live.copy(alpha = 0.9f), Live.copy(alpha = 0.3f)),
-                        center = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
-                    )
+                    Brush.radialGradient(VantaGradients.live)
                 } else {
-                    Brush.linearGradient(
-                        colors = listOf(Purple, PurpleElectric, Cyan),
-                        start = androidx.compose.ui.geometry.Offset(0f, 0.5f),
-                        end = androidx.compose.ui.geometry.Offset(1f, 0.5f),
-                    )
+                    Brush.linearGradient(VantaGradients.action)
                 },
             )
             .clickable(enabled = !busy, onClick = onClick),
@@ -750,12 +669,12 @@ private fun RecordControl(recording: RecordingState, onClick: () -> Unit) {
     ) {
         when {
             busy -> CircularProgressIndicator(
-                modifier = Modifier.size(28.dp),
-                color = TextInverse,
+                modifier = Modifier.size(26.dp),
+                color = Color(0xFF10041C),
                 strokeWidth = 2.dp,
             )
-            active -> VantaIcon(Glyph.STOP, Modifier.size(24.dp), TextInverse)
-            else -> VantaIcon(Glyph.RECORD, Modifier.size(26.dp), TextInverse)
+            active -> VantaIcon(Glyph.STOP, Modifier.size(22.dp), Color.White)
+            else -> VantaIcon(Glyph.RECORD, Modifier.size(24.dp), Color(0xFF10041C))
         }
     }
 }
@@ -766,11 +685,10 @@ private fun SceneSelector(
     onActivate: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
-    VantaSection(title = "Scenes") {
-        androidx.compose.foundation.lazy.LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(inlineSm),
-        ) {
+    Column {
+        SectionLabel(text = "Scenes")
+        Spacer(Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(project.scenes, key = { it.id }) { scene ->
                 SceneChip(
                     scene = scene,
@@ -779,13 +697,28 @@ private fun SceneSelector(
                 )
             }
             item {
-                VantaIconButton(
-                    onClick = onAdd,
-                    variant = IconButtonVariant.Ghost,
-                    size = IconButtonSize.Large,
-                    contentDescription = "Add new scene",
+                Column(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(VantaSurface)
+                        .border(1.dp, VantaBorder, RoundedCornerShape(12.dp))
+                        .clickable(onClick = onAdd)
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    VantaIcon(Glyph.ADD, Modifier.size(24.dp), Cyan)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(VantaSurfaceHigh.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        VantaIcon(Glyph.ADD, Modifier.size(20.dp), VantaCyan)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text("New scene", color = VantaMuted, fontSize = 10.sp)
                 }
             }
         }
@@ -797,33 +730,33 @@ private fun SceneChip(scene: Scene, active: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(116.dp)
-            .clip(RoundedCornerShape(card))
-            .background(if (active) Purple.copy(alpha = 0.12f) else Surface)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) VantaPurple.copy(alpha = 0.16f) else VantaSurface)
             .border(
                 width = if (active) 1.5.dp else 1.dp,
-                color = if (active) Purple else Border,
-                shape = RoundedCornerShape(card),
+                color = if (active) VantaPurple else VantaBorder,
+                shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick)
-            .padding(inlineSm),
+            .padding(7.dp),
     ) {
         StagePreview(
             scene = scene,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(xs))
-        VantaText(
+        Spacer(Modifier.height(5.dp))
+        Text(
             text = scene.name,
-            style = labelMedium,
-            color = if (active) TextPrimary else TextSecondary,
+            color = if (active) VantaText else VantaMuted,
+            fontSize = 10.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        VantaText(
+        Text(
             text = "${scene.sources.count { !it.type.isCanvas }} layers",
-            style = monoTiny,
-            color = TextDisabled,
+            color = VantaFaint,
+            fontSize = 8.sp,
         )
     }
 }
@@ -838,39 +771,42 @@ private fun SourcesPanel(
     onMove: (Int, Int) -> Unit,
     onAdd: () -> Unit,
 ) {
-    VantaSection(title = "Sources") {
+    VantaPanel {
+        SectionLabel(
+            text = "Sources",
+            trailing = { MiniChip(text = scene?.name ?: "No scene", color = VantaMuted) },
+        )
+        Spacer(Modifier.height(6.dp))
         if (scene == null) {
-            VantaText(text = "No active scene", style = bodyMedium, color = TextTertiary)
-            return@VantaSection
+            Text("No active scene", color = VantaMuted, fontSize = 11.sp)
+            return@VantaPanel
         }
-
         val displaySources = scene.sources.filterNot { it.type.isCanvas }.reversed()
         val canvas = scene.sources.firstOrNull { it.type.isCanvas }
-
         if (canvas != null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = xs),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SourceTypeBadge(SourceType.SCREEN)
-                Spacer(Modifier.width(inlineSm))
-                Column(modifier = Modifier.weight(1f)) {
-                    VantaText(text = "Screen Capture", style = labelLarge, color = TextPrimary)
-                    VantaText(text = "Fixed program canvas", style = labelSmall, color = TextDisabled)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Screen Capture", color = VantaText, fontSize = 12.sp)
+                    Text("Fixed program canvas", color = VantaFaint, fontSize = 9.sp)
                 }
-                VantaIcon(Glyph.LOCK, Modifier.size(16.dp), TextDisabled)
+                VantaIcon(Glyph.LOCK, Modifier.size(13.dp), VantaFaint)
             }
         }
-
         if (displaySources.isEmpty()) {
-            VantaText(
+            Text(
                 text = "No overlays yet. Add text, a colour, a shape or an image.",
-                style = bodySmall,
-                color = TextTertiary,
-                modifier = Modifier.padding(vertical = group).fillMaxWidth(),
+                color = VantaMuted,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(vertical = 8.dp),
             )
         }
-
         displaySources.forEachIndexed { displayIndex, source ->
             SourceRow(
                 source = source,
@@ -884,24 +820,20 @@ private fun SourcesPanel(
                 onMoveDown = { onMove(displayIndex, displayIndex + 1) },
             )
         }
-
-        Spacer(Modifier.height(group))
-
-        VantaIconButton(
-            onClick = onAdd,
-            variant = IconButtonVariant.Ghost,
-            size = IconButtonSize.Medium,
-            contentDescription = "Add source",
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .border(1.dp, VantaBorder, RoundedCornerShape(10.dp))
+                .clickable(onClick = onAdd)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                VantaIcon(Glyph.ADD, Modifier.size(16.dp), Cyan)
-                Spacer(Modifier.width(xs))
-                VantaText(text = "Add source", style = labelMedium, color = Cyan)
-            }
+            VantaIcon(Glyph.ADD, Modifier.size(14.dp), VantaCyan)
+            Spacer(Modifier.width(5.dp))
+            Text("Add source", color = VantaCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -921,56 +853,55 @@ private fun SourceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(md))
-            .background(if (selected) Purple.copy(alpha = 0.12f) else Color.Transparent)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) VantaPurple.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(vertical = xs, horizontal = xs),
+            .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SourceTypeBadge(source.type, size = 28.dp)
-        Spacer(Modifier.width(inlineSm))
-        Column(modifier = Modifier.weight(1f)) {
-            VantaText(
+        SourceTypeBadge(source.type)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
                 text = source.name,
-                style = labelMedium,
-                color = if (source.visible) TextPrimary else TextTertiary,
+                color = if (source.visible) VantaText else VantaMuted,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            VantaText(text = source.type.title, style = labelSmall, color = TextDisabled)
+            Text(
+                text = source.type.title,
+                color = VantaFaint,
+                fontSize = 8.sp,
+            )
         }
         VantaIconButton(
-            onClick = onVisible,
-            enabled = true,
-            variant = if (source.visible) IconButtonVariant.Tonal else IconButtonVariant.Ghost,
+            glyph = if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
             contentDescription = if (source.visible) "Hide ${source.name}" else "Show ${source.name}",
-        ) {
-            VantaIcon(if (source.visible) Glyph.EYE else Glyph.EYE_OFF, Modifier.size(18.dp), if (source.visible) Cyan else TextTertiary)
-        }
+            onClick = onVisible,
+            size = 28.dp,
+            active = source.visible,
+        )
         VantaIconButton(
-            onClick = onLock,
-            enabled = true,
-            variant = if (source.locked) IconButtonVariant.Tonal else IconButtonVariant.Ghost,
+            glyph = if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
             contentDescription = if (source.locked) "Unlock ${source.name}" else "Lock ${source.name}",
-        ) {
-            VantaIcon(if (source.locked) Glyph.LOCK else Glyph.UNLOCK, Modifier.size(18.dp), if (source.locked) Cyan else TextTertiary)
-        }
+            onClick = onLock,
+            size = 28.dp,
+        )
         VantaIconButton(
+            glyph = Glyph.ARROW_UP,
+            contentDescription = "Bring ${source.name} forward",
             onClick = onMoveUp,
+            size = 26.dp,
             enabled = canMoveUp,
-            variant = IconButtonVariant.Standard,
-            contentDescription = "Move ${source.name} up",
-        ) {
-            VantaIcon(Glyph.ARROW_UP, Modifier.size(16.dp), TextSecondary)
-        }
+        )
         VantaIconButton(
+            glyph = Glyph.ARROW_DOWN,
+            contentDescription = "Send ${source.name} backward",
             onClick = onMoveDown,
+            size = 26.dp,
             enabled = canMoveDown,
-            variant = IconButtonVariant.Standard,
-            contentDescription = "Move ${source.name} down",
-        ) {
-            VantaIcon(Glyph.ARROW_DOWN, Modifier.size(16.dp), TextSecondary)
-        }
+        )
     }
 }
 
@@ -983,90 +914,74 @@ private fun AudioMixerCard(
     onGain: (Float) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    VantaSection(
-        title = "Audio Mixer",
-        trailing = {
-            VantaStatusChip(
-                text = if (recording.isActive && recording.audioEnabled) "Recording" else "Monitor",
-                state = if (recording.isActive && recording.audioEnabled) StatusState.Recording else StatusState.Idle,
-            )
-        },
-    ) {
+    VantaPanel {
+        SectionLabel(
+            text = "Audio mixer",
+            trailing = {
+                MiniChip(
+                    text = if (recording.isActive && recording.audioEnabled) "Recording" else "Monitor",
+                    color = if (recording.isActive && recording.audioEnabled) VantaSuccess else VantaMuted,
+                )
+            },
+        )
+        Spacer(Modifier.height(8.dp))
         if (project.settings.audioSource == AudioSource.NONE) {
-            InfoBanner(
-                message = "Audio is off. Enable the microphone or system audio in Settings.",
-                variant = InfoVariant.Info,
-            )
-            Spacer(Modifier.height(group))
-            VantaButton(
+            InfoNote(text = "Audio is off. Enable the microphone or system audio in Settings.")
+            Spacer(Modifier.height(8.dp))
+            com.vanta.live.ui.components.VantaButton(
                 text = "Audio settings",
                 onClick = onOpenSettings,
-                variant = ButtonVariant.Secondary,
-                size = ButtonSize.Small,
+                primary = false,
             )
-            return@VantaSection
+            return@VantaPanel
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                VantaText(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
                     text = when (project.settings.audioSource) {
-                        AudioSource.INTERNAL -> "System Audio"
+                        AudioSource.INTERNAL -> "System audio"
                         else -> "Microphone"
                     },
-                    style = labelLarge,
-                    color = TextPrimary,
+                    color = VantaText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                VantaText(
+                Text(
                     text = "${project.settings.audioBitrateKbps} kbps AAC • ${project.settings.micGain.times(100).roundToInt()}% gain",
-                    style = labelSmall,
-                    color = TextTertiary,
+                    color = VantaMuted,
+                    fontSize = 9.sp,
                 )
             }
             VantaIconButton(
+                glyph = if (recording.muted) Glyph.MIC_OFF else Glyph.MIC,
+                contentDescription = if (recording.muted) "Unmute" else "Mute",
                 onClick = onToggleMute,
                 enabled = recording.isActive && recording.audioEnabled,
-                variant = if (recording.muted) IconButtonVariant.Destructive else IconButtonVariant.Tonal,
-                contentDescription = if (recording.muted) "Unmute" else "Mute",
-            ) {
-                VantaIcon(
-                    if (recording.muted) Glyph.MIC_OFF else Glyph.MIC,
-                    Modifier.size(20.dp),
-                    if (recording.muted) Live else Success,
-                )
-            }
+                active = !recording.muted,
+                tint = if (recording.muted) VantaLive else VantaSuccess,
+            )
         }
-
-        Spacer(Modifier.height(group))
-
+        Spacer(Modifier.height(6.dp))
         AudioMeter(level = level, modifier = Modifier.fillMaxWidth())
-
-        Spacer(Modifier.height(group))
-
+        Spacer(Modifier.height(4.dp))
         VantaSlider(
-            label = "Input Gain",
+            label = "Input gain",
             value = project.settings.micGain,
             valueRange = 0f..2f,
             onValueChange = onGain,
             valueLabel = "${(project.settings.micGain * 100).roundToInt()}%",
-            accentColor = PurpleElectric,
         )
-
         if (project.settings.audioSource == AudioSource.INTERNAL) {
-            Spacer(Modifier.height(group))
-            InfoBanner(
-                message = "System audio uses Android playback capture. Apps must allow capture; some games and DRM media will be silent.",
-                variant = InfoVariant.Warning,
+            Spacer(Modifier.height(6.dp))
+            InfoNote(
+                text = "System audio uses Android playback capture. Apps must allow capture; some games and DRM media will be silent.",
             )
         } else if (!recording.isRunningOrBusy) {
-            Spacer(Modifier.height(inline))
-            VantaText(
+            Spacer(Modifier.height(4.dp))
+            Text(
                 text = "Meter is measured live while idle and while recording.",
-                style = labelSmall,
-                color = TextDisabled,
+                color = VantaFaint,
+                fontSize = 9.sp,
             )
         }
     }
@@ -1077,29 +992,26 @@ private fun PerformanceCard(
     stats: com.vanta.live.ui.components.DeviceStats,
     report: String,
 ) {
-    VantaSection(
-        title = "Performance",
-        trailing = { VantaChip(text = "Measured", variant = ChipVariant.Info) },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(inlineSm),
-        ) {
-            StatPill(label = "UI", value = "${stats.uiFps} fps", accent = Cyan, variant = StatVariant.Subtle)
-            StatPill(label = "RAM", value = "${stats.usedRamPercent}%", variant = StatVariant.Subtle)
-            StatPill(label = "Free", value = formatBytes(stats.freeStorageBytes), variant = StatVariant.Subtle)
+    VantaPanel {
+        SectionLabel(
+            text = "Performance",
+            trailing = { MiniChip(text = "Measured", color = VantaCyan) },
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatPill(label = "UI", value = "${stats.uiFps} fps", accent = VantaCyan)
+            StatPill(label = "RAM", value = "${stats.usedRamPercent}%")
+            StatPill(label = "Free", value = formatBytes(stats.freeStorageBytes))
         }
-
-        Spacer(Modifier.height(group))
-
+        Spacer(Modifier.height(8.dp))
         val encoder = report.lineSequence()
             .firstOrNull { it.startsWith("Video encoder") }
             ?.substringAfter(": ")
             ?: "Unknown encoder"
-        VantaText(
+        Text(
             text = encoder,
-            style = monoSmall,
-            color = TextTertiary,
+            color = VantaMuted,
+            fontSize = 9.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
