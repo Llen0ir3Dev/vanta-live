@@ -34,13 +34,24 @@ android {
 }
 
 dependencies {
-    // Use a version available in Google Maven repository
-    implementation("org.webrtc:google-webrtc:1.0.32006")
+    // WebRTC - use community mirror on Maven Central (Google's org.webrtc:google-webrtc is not in Maven Central)
+    implementation("com.infobip:google-webrtc:1.0.48246t")
+
+    // OkHttp for WebSocket signaling
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // AndroidX Lifecycle
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
+
+    // Compose
     implementation("androidx.compose:compose-bom:2025.04.01")
     implementation("androidx.compose.runtime:runtime")
     implementation("androidx.compose.ui:ui")

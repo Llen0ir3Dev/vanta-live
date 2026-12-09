@@ -27,8 +27,8 @@ android {
 }
 
 dependencies {
-    // Use a version available in Google Maven repository
-    implementation("org.webrtc:google-webrtc:1.0.32006")
+    // WebRTC - use community mirror on Maven Central for AudioProcessingModule
+    implementation("com.infobip:google-webrtc:1.0.48246t")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }
