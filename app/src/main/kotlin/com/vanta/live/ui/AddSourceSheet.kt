@@ -1,18 +1,14 @@
 package com.vanta.live.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -21,22 +17,13 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vanta.live.model.SourceType
-import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.MiniChip
-import com.vanta.live.ui.components.SourceTypeBadge
-import com.vanta.live.ui.components.VantaIcon
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.components.*
+import com.vanta.live.ui.theme.*
 
 private data class AddOption(
     val type: SourceType,
@@ -47,76 +34,16 @@ private data class AddOption(
 )
 
 private val addOptions = listOf(
-    AddOption(
-        type = SourceType.TEXT,
-        glyph = Glyph.TEXT,
-        title = "Text",
-        body = "Titles, lower thirds and alerts",
-        planned = false,
-    ),
-    AddOption(
-        type = SourceType.IMAGE,
-        glyph = Glyph.IMAGE,
-        title = "Image",
-        body = "PNG, JPG or WebP overlay",
-        planned = false,
-    ),
-    AddOption(
-        type = SourceType.COLOR,
-        glyph = Glyph.COLOR,
-        title = "Color",
-        body = "Solid colour fill",
-        planned = false,
-    ),
-    AddOption(
-        type = SourceType.SHAPE,
-        glyph = Glyph.SHAPE,
-        title = "Shape",
-        body = "Rectangle or ellipse",
-        planned = false,
-    ),
-    AddOption(
-        type = SourceType.CAMERA,
-        glyph = Glyph.CAMERA,
-        title = "Camera",
-        body = "Front or rear camera",
-        planned = true,
-    ),
-    AddOption(
-        type = SourceType.REMOTE_CAMERA,
-        glyph = Glyph.REMOTE,
-        title = "Remote camera",
-        body = "Pair a second phone over WebRTC",
-        planned = true,
-    ),
-    AddOption(
-        type = SourceType.VIDEO,
-        glyph = Glyph.PLAY,
-        title = "Video",
-        body = "Local video playback source",
-        planned = true,
-    ),
-    AddOption(
-        type = SourceType.GIF,
-        glyph = Glyph.IMAGE,
-        title = "GIF",
-        body = "Animated image overlays",
-        planned = true,
-    ),
-    AddOption(
-        type = SourceType.BROWSER,
-        glyph = Glyph.LINK,
-        title = "Browser",
-        body = "Web overlay source",
-        planned = true,
-    ),
-    AddOption(
-        type = SourceType.AUDIO,
-        glyph = Glyph.VOLUME,
-        title = "Audio",
-        body = "Extra audio input",
-        planned = true,
-    ),
+    AddOption(SourceType.TEXT, Glyph.TEXT, "Text", "Titles, lower thirds and alerts", false),
+    AddOption(SourceType.IMAGE, Glyph.IMAGE, "Image", "PNG, JPG or WebP overlay", false),
+    AddOption(SourceType.COLOR, Glyph.COLOR, "Color", "Solid colour fill", false),
+    AddOption(SourceType.SHAPE, Glyph.SHAPE, "Shape", "Rectangle or ellipse", false),
+    AddOption(SourceType.CAMERA, Glyph.CAMERA, "Camera", "Front or rear camera", true),
+    AddOption(SourceType.REMOTE_CAMERA, Glyph.REMOTE, "Remote Camera", "Pair a second phone over WebRTC", true),
+    AddOption(SourceType.VIDEO, Glyph.PLAY, "Video", "Local video playback source", true),
+    AddOption(SourceType.GIF, Glyph.IMAGE, "GIF", "Animated image overlays", true),
+    AddOption(SourceType.BROWSER, Glyph.LINK, "Browser", "Web overlay source", true),
+    AddOption(SourceType.AUDIO, Glyph.VOLUME, "Audio", "Extra audio input", true),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,60 +56,46 @@ fun AddSourceSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = VantaSurfaceElevated,
+        containerColor = SurfaceElevated,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = screen, vertical = group),
+            verticalArrangement = Arrangement.spacedBy(group),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Add source",
-                        color = VantaText,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Screen capture is always the program canvas.",
-                        color = VantaMuted,
-                        fontSize = 11.sp,
-                    )
-                }
-                MiniChip(
-                    text = "V1 READY",
-                    color = VantaCyan,
-                )
-            }
-
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(VantaSurface)
-                    .border(1.dp, VantaBorder, RoundedCornerShape(14.dp))
-                    .padding(12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SourceTypeBadge(SourceType.SCREEN)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Screen capture", color = VantaText, fontSize = 13.sp)
-                    Text(
-                        "Built in — mirrors your display while recording",
-                        color = VantaMuted,
-                        fontSize = 10.sp,
-                    )
+                Column(modifier = Modifier.weight(1f)) {
+                    VantaText(text = "Add Source", style = headlineSmall, color = TextPrimary)
+                    VantaText(text = "Screen capture is always the program canvas.", style = bodySmall, color = TextTertiary)
                 }
-                MiniChip(text = "Always on", color = VantaCyan)
+                VantaChip(text = "V1 Ready", variant = ChipVariant.Info)
             }
 
+            // Screen capture row
+            VantaCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SourceTypeBadge(SourceType.SCREEN)
+                    Spacer(Modifier.width(inline))
+                    Column(modifier = Modifier.weight(1f)) {
+                        VantaText(text = "Screen Capture", style = labelLarge, color = TextPrimary)
+                        VantaText(text = "Built in — mirrors your display while recording", style = labelSmall, color = TextTertiary)
+                    }
+                    VantaChip(text = "Always On", variant = ChipVariant.Info)
+                }
+            }
+
+            // Add options grid
             addOptions.chunked(2).forEach { rowOptions ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(inlineSm),
                 ) {
                     rowOptions.forEach { option ->
                         AddOptionTile(
@@ -202,13 +115,13 @@ fun AddSourceSheet(
                     }
                 }
             }
-            Text(
+
+            VantaText(
                 text = "Planned sources are visible for transparency and are disabled until their capture pipeline ships.",
-                color = VantaMuted,
-                fontSize = 10.sp,
-                modifier = Modifier.padding(vertical = 4.dp),
+                style = labelSmall,
+                color = TextDisabled,
+                modifier = Modifier.padding(vertical = xs),
             )
-            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -219,53 +132,45 @@ private fun AddOptionTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Row(
+    VantaCard(
         modifier = modifier
-            .alpha(if (option.planned) 0.55f else 1f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(VantaSurface)
-            .border(
-                1.dp,
-                if (option.planned) VantaBorder else VantaCyan.copy(alpha = 0.24f),
-                RoundedCornerShape(14.dp),
-            )
+            .alpha(if (option.planned) 0.45f else 1f)
             .clickable(enabled = !option.planned, onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(group),
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (option.planned) VantaSurfaceElevated else VantaCyan.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            VantaIcon(
-                glyph = option.glyph,
-                modifier = Modifier.size(17.dp),
-                tint = if (option.planned) VantaMuted else VantaCyan,
-            )
-        }
-        Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = option.title,
-                    color = if (option.planned) VantaMuted else VantaText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(card))
+                    .background(if (option.planned) SurfaceHover else Cyan.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                VantaIcon(
+                    glyph = option.glyph,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (option.planned) TextDisabled else Cyan,
                 )
-                if (option.planned) {
-                    Spacer(Modifier.width(5.dp))
-                    MiniChip(text = "Planned", color = VantaMuted)
-                }
             }
-            Text(
-                text = option.body,
-                color = VantaMuted,
-                fontSize = 9.sp,
-                maxLines = 2,
-            )
+            Spacer(Modifier.width(inline))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    VantaText(
+                        text = option.title,
+                        style = labelMedium,
+                        color = if (option.planned) TextDisabled else TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (option.planned) {
+                        Spacer(Modifier.width(inlineSm))
+                        VantaChip(text = "Planned", variant = ChipVariant.Default)
+                    }
+                }
+                VantaText(text = option.body, style = labelSmall, color = TextTertiary, maxLines = 2)
+            }
         }
     }
 }

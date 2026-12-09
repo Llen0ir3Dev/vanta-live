@@ -32,6 +32,7 @@ kotlin {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+    implementation(project(":core:audio-fx"))
 
     testImplementation("junit:junit:4.13.2")
 }

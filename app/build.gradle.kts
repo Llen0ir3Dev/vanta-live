@@ -103,6 +103,12 @@ kotlin {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:recording"))
+    implementation(project(":core:streaming"))
+    implementation(project(":core:webrtc"))
+    implementation(project(":core:widgets"))
+    implementation(project(":core:audio-fx"))
+    implementation(project(":app:streaming"))
+    implementation(project(":app:remote"))
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.core:core-splashscreen:1.0.1")

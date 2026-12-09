@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.StatFs
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,31 +33,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vanta.live.data.RecordingEntry
-import com.vanta.live.ui.components.EmptyState
-import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.MiniChip
-import com.vanta.live.ui.components.ScreenHeader
-import com.vanta.live.ui.components.StatPill
-import com.vanta.live.ui.components.VantaButton
-import com.vanta.live.ui.components.VantaIcon
-import com.vanta.live.ui.components.VantaIconButton
-import com.vanta.live.ui.components.VantaPanel
-import com.vanta.live.ui.components.formatBytes
-import com.vanta.live.ui.components.formatDuration
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaFaint
-import com.vanta.live.ui.theme.VantaGradients
-import com.vanta.live.ui.theme.VantaLive
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.components.*
+import com.vanta.live.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,9 +65,15 @@ fun RecordingsScreen(
     val dateFormat = remember { SimpleDateFormat("d MMM yyyy • HH:mm", Locale.getDefault()) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Background),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            bottom = huge,
+            start = screen,
+            end = screen,
+        ),
+        verticalArrangement = Arrangement.spacedBy(section),
     ) {
         item {
             ScreenHeader(
@@ -94,58 +83,61 @@ fun RecordingsScreen(
                     VantaButton(
                         text = "Refresh",
                         onClick = { vm.refreshRecordings() },
-                        primary = false,
-                        glyph = Glyph.STORAGE,
+                        variant = ButtonVariant.Secondary,
+                        size = ButtonSize.Small,
+                        leadingIcon = { VantaIcon(Glyph.STORAGE, Modifier.size(16.dp), TextPrimary) },
                     )
                 },
             )
         }
+
         item {
-            VantaPanel(modifier = Modifier.padding(horizontal = 16.dp)) {
+            VantaCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(inlineSm),
                 ) {
-                    StatPill(label = "Clips", value = entries.size.toString(), accent = VantaCyan)
-                    StatPill(label = "Used", value = formatBytes(totalBytes))
-                    StatPill(label = "Free", value = formatBytes(freeBytes))
+                    StatPill(label = "Clips", value = entries.size.toString(), accent = Cyan, variant = StatVariant.Subtle)
+                    StatPill(label = "Used", value = formatBytes(totalBytes), variant = StatVariant.Subtle)
+                    StatPill(label = "Free", value = formatBytes(freeBytes), variant = StatVariant.Subtle)
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Recordings are saved to your gallery as MP4 (H.264 + AAC). " +
-                        "Deleting here also removes the gallery file.",
-                    color = VantaMuted,
-                    fontSize = 10.sp,
+                Spacer(Modifier.height(group))
+                VantaText(
+                    text = "Recordings are saved to your gallery as MP4 (H.264 + AAC). Deleting here also removes the gallery file.",
+                    style = bodySmall,
+                    color = TextTertiary,
                 )
             }
         }
+
         if (entries.isEmpty()) {
             item {
-                VantaPanel(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    EmptyState(
-                        glyph = Glyph.RECORDINGS,
-                        title = "No recordings yet",
-                        body = "Record your screen from the Studio. Clips appear here and in your gallery.",
-                        action = {
-                            VantaButton(
-                                text = "Open Studio",
-                                onClick = onGoToStudio,
-                                glyph = Glyph.STUDIO,
-                            )
-                        },
-                    )
-                }
+                EmptyState(
+                    icon = { VantaIcon(Glyph.RECORDINGS, Modifier.size(28.dp), Purple) },
+                    title = "No recordings yet",
+                    body = "Record your screen from the Studio. Clips appear here and in your gallery.",
+                    action = {
+                        VantaButton(
+                            text = "Open Studio",
+                            onClick = onGoToStudio,
+                            variant = ButtonVariant.Primary,
+                            size = ButtonSize.Medium,
+                            leadingIcon = { VantaIcon(Glyph.STUDIO, Modifier.size(16.dp), TextInverse) },
+                        )
+                    },
+                )
             }
         } else {
             items(entries, key = { it.id }) { entry ->
-                RecordingCard(
-                    entry = entry,
-                    dateLabel = dateFormat.format(Date(entry.createdAtMs)),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    onPlay = { openRecording(context, entry) },
-                    onShare = { shareRecording(context, entry) },
-                    onDelete = { deleteTarget = entry },
-                )
+                item {
+                    RecordingCard(
+                        entry = entry,
+                        dateLabel = dateFormat.format(Date(entry.createdAtMs)),
+                        onPlay = { openRecording(context, entry) },
+                        onShare = { shareRecording(context, entry) },
+                        onDelete = { deleteTarget = entry },
+                    )
+                }
             }
         }
     }
@@ -154,11 +146,13 @@ fun RecordingsScreen(
         ConfirmDialog(
             title = "Delete ${target.displayName}?",
             message = "The MP4 is removed from VANTA Live and from your gallery. This cannot be undone.",
+            confirmLabel = "Delete",
             onConfirm = {
                 vm.deleteRecording(target)
                 deleteTarget = null
             },
             onDismiss = { deleteTarget = null },
+            destructive = true,
         )
     }
 }
@@ -167,45 +161,42 @@ fun RecordingsScreen(
 private fun RecordingCard(
     entry: RecordingEntry,
     dateLabel: String,
-    modifier: Modifier = Modifier,
     onPlay: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    VantaPanel(modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    VantaCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 modifier = Modifier
-                    .width(112.dp)
+                    .width(120.dp)
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Brush.linearGradient(VantaGradients.screen))
-                    .border(1.dp, VantaBorder, RoundedCornerShape(10.dp)),
+                    .clip(RoundedCornerShape(card))
+                    .background(Brush.linearGradient(listOf(BackgroundSecondary, Background)))
+                    .border(1.dp, Border, RoundedCornerShape(card)),
                 contentAlignment = Alignment.Center,
             ) {
-                VantaIcon(Glyph.PLAY, Modifier.size(22.dp), VantaCyan)
+                VantaIcon(Glyph.PLAY, Modifier.size(24.dp), Cyan)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(VantaSurface.copy(alpha = 0.85f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                        .padding(xs)
+                        .clip(RoundedCornerShape(sm))
+                        .background(SurfaceOverlay.copy(alpha = 0.9f))
+                        .padding(horizontal = inlineSm, vertical = xxs),
                 ) {
-                    Text(
-                        text = formatDuration(entry.durationMs),
-                        color = VantaText,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    VantaText(text = formatDuration(entry.durationMs), style = monoTiny, color = TextPrimary)
                 }
             }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
+            Spacer(Modifier.width(group))
+            Column(modifier = Modifier.weight(1f)) {
+                VantaText(
                     text = entry.displayName,
-                    color = VantaText,
-                    fontSize = 12.sp,
+                    style = labelLarge,
+                    color = TextPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -215,44 +206,49 @@ private fun RecordingCard(
                 } else {
                     "MP4"
                 }
-                Text(
+                VantaText(
                     text = "$spec • ${entry.frameRate} fps • ${if (entry.audioEnabled) "AAC" else "muted"}",
-                    color = VantaMuted,
-                    fontSize = 9.sp,
+                    style = labelSmall,
+                    color = TextTertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                VantaText(
                     text = "$dateLabel • ${formatBytes(entry.sizeBytes)}",
-                    color = VantaFaint,
-                    fontSize = 9.sp,
+                    style = labelSmall,
+                    color = TextDisabled,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Spacer(Modifier.height(xs))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(xs),
+                ) {
                     VantaIconButton(
-                        glyph = Glyph.PLAY,
-                        contentDescription = "Play ${entry.displayName}",
                         onClick = onPlay,
-                        size = 30.dp,
-                        tint = VantaCyan,
-                    )
+                        variant = IconButtonVariant.Tonal,
+                        contentDescription = "Play ${entry.displayName}",
+                    ) {
+                        VantaIcon(Glyph.PLAY, Modifier.size(18.dp), Cyan)
+                    }
                     VantaIconButton(
-                        glyph = Glyph.SHARE,
-                        contentDescription = "Share ${entry.displayName}",
                         onClick = onShare,
-                        size = 30.dp,
-                    )
+                        variant = IconButtonVariant.Standard,
+                        contentDescription = "Share ${entry.displayName}",
+                    ) {
+                        VantaIcon(Glyph.SHARE, Modifier.size(18.dp), TextSecondary)
+                    }
                     VantaIconButton(
-                        glyph = Glyph.DELETE,
-                        contentDescription = "Delete ${entry.displayName}",
                         onClick = onDelete,
-                        size = 30.dp,
-                        tint = VantaLive,
-                    )
+                        variant = IconButtonVariant.Destructive,
+                        contentDescription = "Delete ${entry.displayName}",
+                    ) {
+                        VantaIcon(Glyph.DELETE, Modifier.size(18.dp), Live)
+                    }
                     Spacer(Modifier.weight(1f))
                     if (entry.audioEnabled) {
-                        MiniChip(text = "Audio", color = VantaCyan)
+                        VantaChip(text = "Audio", variant = ChipVariant.Info)
                     }
                 }
             }

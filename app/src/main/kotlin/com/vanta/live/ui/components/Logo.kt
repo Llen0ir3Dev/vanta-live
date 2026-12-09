@@ -23,9 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaPurpleElectric
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.theme.*
 
 /**
  * The VANTA geometric V mark. Purple-to-cyan with a cyan spark. Drawn as real
@@ -37,11 +35,11 @@ fun VantaMark(
     size: Dp = 32.dp,
     showSpark: Boolean = true,
 ) {
-    Canvas(modifier = modifier.size(size)) {
+    androidx.compose.foundation.Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
         val brush = Brush.linearGradient(
-            colors = listOf(VantaPurpleElectric, VantaCyan),
+            colors = listOf(PurpleElectric, Cyan),
             start = Offset(0f, 0f),
             end = Offset(w, h),
         )
@@ -57,7 +55,7 @@ fun VantaMark(
         drawPath(v, brush)
         if (showSpark) {
             drawCircle(
-                color = VantaCyan,
+                color = Cyan,
                 radius = w * 0.055f,
                 center = Offset(w * 0.5f, h * 0.9f),
             )
@@ -66,23 +64,26 @@ fun VantaMark(
 }
 
 @Composable
-fun LiveBadge(modifier: Modifier = Modifier, label: String = "LIVE") {
+fun LiveBadge(
+    modifier: Modifier = Modifier,
+    label: String = "LIVE",
+) {
     Row(
         modifier = modifier
-            .background(VantaPurpleElectric.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-            .border(1.dp, VantaPurpleElectric.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(PurpleElectric.copy(alpha = 0.12f), RoundedCornerShape(sm))
+            .border(1.dp, PurpleElectric.copy(alpha = 0.5f), RoundedCornerShape(sm))
+            .padding(horizontal = inline, vertical = xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(5.dp)
-                .background(VantaCyan, RoundedCornerShape(3.dp)),
+                .background(Cyan, RoundedCornerShape(xs)),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(xs))
         Text(
             text = label,
-            color = VantaCyan,
+            color = Cyan,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
@@ -100,25 +101,25 @@ fun VantaWordmark(
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         VantaMark(size = markSize)
-        Spacer(Modifier.width(9.dp))
+        Spacer(Modifier.width(group))
         Column(verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "VANTA",
-                    color = VantaText,
+                    color = TextPrimary,
                     fontSize = textSize.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.6.sp,
                 )
                 if (showLive) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(inline))
                     LiveBadge()
                 }
             }
             if (showSlogan) {
                 Text(
                     text = "Your stream. Your vision.",
-                    color = VantaCyan.copy(alpha = 0.75f),
+                    color = Cyan.copy(alpha = 0.75f),
                     fontSize = 9.sp,
                     letterSpacing = 0.4.sp,
                 )

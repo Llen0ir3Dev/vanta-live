@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base theme for VANTA Live Remote module -->
+    <style name="Theme.VantaLive.Remote" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Primary brand color -->
+        <item name="colorPrimary">@color/remote_primary</item>
+        <item name="colorPrimaryVariant">@color/remote_primary_variant</item>
+        <item name="colorOnPrimary">@color/white</item>
+
+        <!-- Secondary brand color -->
+        <item name="colorSecondary">@color/remote_secondary</item>
+        <item name="colorSecondaryVariant">@color/remote_secondary_variant</item>
+        <item name="colorOnSecondary">@color/black</item>
+
+        <!-- Status bar -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <!-- Window -->
+        <item name="android:windowBackground">@color/remote_background</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+    <!-- Splash theme for GuestModeActivity -->
+    <style name="Theme.VantaLive.Remote.Splash" parent="Theme.VantaLive.Remote">
+        <item name="android:windowBackground">@drawable/remote_splash_background</item>
+    </style>
+</resources>

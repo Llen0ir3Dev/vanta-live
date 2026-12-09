@@ -1,5 +1,7 @@
 package com.vanta.live.recording
 
+import com.vanta.live.audiofx.AudioProcessor
+
 data class AudioCaptureConfig(
     val enabled: Boolean = true,
     val internalAudio: Boolean = false,
@@ -8,6 +10,8 @@ data class AudioCaptureConfig(
     val channelCount: Int = 1,
     /** Linear gain applied to captured PCM before encoding. 1.0 is unity. */
     val gain: Float = 1f,
+    /** Optional real-time audio processor for effects (noise gate, compressor, EQ, etc.). */
+    val audioProcessor: AudioProcessor? = null,
 )
 
 data class RecordingConfig(

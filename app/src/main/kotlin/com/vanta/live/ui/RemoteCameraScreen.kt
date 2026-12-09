@@ -1,6 +1,5 @@
 package com.vanta.live.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,38 +30,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.InfoNote
-import com.vanta.live.ui.components.LabelValue
-import com.vanta.live.ui.components.MiniChip
-import com.vanta.live.ui.components.ScreenHeader
-import com.vanta.live.ui.components.SectionLabel
-import com.vanta.live.ui.components.StatusPill
-import com.vanta.live.ui.components.VantaButton
-import com.vanta.live.ui.components.VantaIcon
-import com.vanta.live.ui.components.VantaMark
-import com.vanta.live.ui.components.VantaPanel
-import com.vanta.live.ui.theme.VantaBg
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaFaint
-import com.vanta.live.ui.theme.VantaGradients
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.components.*
+import com.vanta.live.ui.theme.*
 
 @Composable
 fun RemoteCameraScreen(onGoToStudio: () -> Unit) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Background),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 4.dp,
-            bottom = 28.dp,
+            start = screen,
+            end = screen,
+            top = inline,
+            bottom = huge,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(section),
     ) {
         item {
             ScreenHeader(
@@ -71,61 +54,55 @@ fun RemoteCameraScreen(onGoToStudio: () -> Unit) {
                 horizontalPadding = 0.dp,
             )
         }
+
         item {
-            VantaPanel {
+            VantaCard {
                 PairingIllustration()
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(group))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Pairing session",
-                            color = VantaText,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "No host session is running",
-                            color = VantaMuted,
-                            fontSize = 10.sp,
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        VantaText(text = "Pairing Session", style = labelLarge, color = TextPrimary)
+                        VantaText(text = "No host session is running", style = bodySmall, color = TextTertiary)
                     }
-                    StatusPill(text = "Offline", color = VantaFaint)
+                    VantaStatusChip(text = "Offline", state = StatusState.Disconnected)
                 }
-                Spacer(Modifier.height(12.dp))
+
+                Spacer(Modifier.height(group))
                 QrPlaceholder()
-                Spacer(Modifier.height(10.dp))
-                InfoNote(
-                    text = "A pairing QR code is only ever generated from a real pairing session. Because the WebRTC transport is not part of V1, VANTA deliberately shows no QR code instead of a fake one.",
+                Spacer(Modifier.height(group))
+                InfoBanner(
+                    message = "A pairing QR code is only ever generated from a real pairing session. Because the WebRTC transport is not part of V1, VANTA deliberately shows no QR code instead of a fake one.",
+                    variant = InfoVariant.Info,
                 )
             }
         }
+
         item {
-            VantaPanel {
-                SectionLabel(
-                    text = "Connection",
-                    trailing = { MiniChip(text = "V1 • Planned", color = VantaMuted) },
-                )
-                Spacer(Modifier.height(8.dp))
+            VantaSection(
+                title = "Connection",
+                trailing = { VantaChip(text = "V1 • Planned", variant = ChipVariant.Default) },
+            ) {
                 RoadmapRow(
                     title = "Transport",
                     detail = "Direct peer-to-peer over WebRTC",
                     value = "Not available",
                 )
                 RoadmapRow(
-                    title = "Connection quality",
+                    title = "Connection Quality",
                     detail = "Live RTT, packet loss and bitrate",
                     value = "Planned",
                 )
                 RoadmapRow(
-                    title = "Camera selection",
+                    title = "Camera Selection",
                     detail = "Switch front and rear camera on the guest phone",
                     value = "Planned",
                 )
                 RoadmapRow(
-                    title = "Audio selection",
+                    title = "Audio Selection",
                     detail = "Guest microphone mixed into the program",
                     value = "Planned",
                 )
@@ -134,43 +111,55 @@ fun RemoteCameraScreen(onGoToStudio: () -> Unit) {
                     detail = "Automatic resume after a network drop",
                     value = "Planned",
                 )
-                Spacer(Modifier.height(8.dp))
-                LabelValue("This device", "Ready to host")
-                LabelValue("Guest devices", "None paired")
+                Spacer(Modifier.height(group))
+                VantaRow(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        VantaLabel(text = "This Device")
+                        VantaText(text = "Ready to host", style = labelMedium, color = TextPrimary)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        VantaLabel(text = "Guest Devices")
+                        VantaText(text = "None paired", style = labelMedium, color = TextTertiary)
+                    }
+                }
             }
         }
+
         item {
-            VantaPanel {
-                SectionLabel(text = "How it will work")
-                Spacer(Modifier.height(8.dp))
+            VantaSection(title = "How It Will Work") {
                 StepRow(number = "1", text = "Open Remote Camera on this phone and start a pairing session.")
                 StepRow(number = "2", text = "Scan the real QR code with the second phone, or enter the session PIN.")
                 StepRow(number = "3", text = "The guest camera streams into a Remote Camera layer on your scene.")
-                Spacer(Modifier.height(8.dp))
-                InfoNote(
-                    text = "Until that pipeline ships, screen capture, overlays, audio and MP4 recording all work locally. No meeting app or camera bridge is required.",
+                Spacer(Modifier.height(group))
+                InfoBanner(
+                    message = "Until that pipeline ships, screen capture, overlays, audio and MP4 recording all work locally. No meeting app or camera bridge is required.",
+                    variant = InfoVariant.Info,
                 )
             }
         }
+
         item {
-            VantaPanel {
-                SectionLabel(text = "Available today")
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    VantaIcon(Glyph.CHECK, Modifier.size(16.dp), VantaCyan)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
+            VantaSection(title = "Available Today") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VantaIcon(Glyph.CHECK, Modifier.size(16.dp), Success)
+                    Spacer(Modifier.width(inlineSm))
+                    VantaText(
                         text = "Local screen recording, scenes, overlays, mixer and library",
-                        color = VantaText,
-                        fontSize = 11.sp,
+                        style = bodyMedium,
+                        color = TextPrimary,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(group))
                 VantaButton(
                     text = "Open Studio",
                     onClick = onGoToStudio,
-                    glyph = Glyph.STUDIO,
+                    variant = ButtonVariant.Primary,
+                    size = ButtonSize.Large,
+                    leadingIcon = { VantaIcon(Glyph.STUDIO, Modifier.size(20.dp), TextInverse) },
                 )
             }
         }
@@ -182,25 +171,28 @@ private fun PairingIllustration() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(VantaGradients.screen))
-            .border(1.dp, VantaBorder, RoundedCornerShape(16.dp))
-            .padding(vertical = 16.dp),
+            .clip(RoundedCornerShape(card))
+            .background(Brush.linearGradient(listOf(BackgroundSecondary, Background)))
+            .border(1.dp, Border, RoundedCornerShape(card))
+            .padding(vertical = group),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = xl),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             DeviceCard(
                 glyph = Glyph.STUDIO,
-                title = "This phone",
+                title = "This Phone",
                 subtitle = "Host",
-                accent = VantaCyan,
+                accent = Cyan,
             )
             LinkDots()
             DeviceCard(
                 glyph = Glyph.CAMERA,
-                title = "Second phone",
-                subtitle = "Camera guest",
-                accent = VantaPurple,
+                title = "Second Phone",
+                subtitle = "Camera Guest",
+                accent = Purple,
             )
         }
     }
@@ -213,57 +205,50 @@ private fun DeviceCard(
     subtitle: String,
     accent: Color,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
             modifier = Modifier
-                .size(width = 58.dp, height = 98.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(VantaSurfaceElevated)
-                .border(1.5.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                .padding(6.dp),
+                .size(width = 64.dp, height = 104.dp)
+                .clip(RoundedCornerShape(card))
+                .background(SurfaceElevated)
+                .border(1.5.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(card))
+                .padding(inline),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(VantaBg),
+                    .clip(RoundedCornerShape(md))
+                    .background(Background),
                 contentAlignment = Alignment.Center,
             ) {
                 if (glyph == Glyph.STUDIO) {
-                    VantaMark(size = 24.dp, showSpark = false)
+                    VantaMark(size = 28.dp, showSpark = false)
                 } else {
-                    VantaIcon(glyph, Modifier.size(22.dp), accent)
+                    VantaIcon(glyph, Modifier.size(24.dp), accent)
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = title,
-            color = VantaText,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = subtitle,
-            color = VantaFaint,
-            fontSize = 8.sp,
-        )
+        Spacer(Modifier.height(inline))
+        VantaText(text = title, style = labelMedium, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+        VantaText(text = subtitle, style = labelSmall, color = TextTertiary)
     }
 }
 
 @Composable
 private fun LinkDots() {
     Row(
-        modifier = Modifier.padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(horizontal = group),
+        horizontalArrangement = Arrangement.spacedBy(inlineSm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         listOf(0.25f, 0.45f, 0.7f, 0.45f, 0.25f).forEach { alpha ->
             Box(
                 modifier = Modifier
-                    .size(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(VantaCyan.copy(alpha = alpha)),
+                    .size(6.dp)
+                    .clip(RoundedCornerShape(xs))
+                    .background(Cyan.copy(alpha = alpha)),
             )
         }
     }
@@ -277,46 +262,48 @@ private fun QrPlaceholder() {
     ) {
         Box(
             modifier = Modifier
-                .size(168.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(VantaBg),
+                .size(180.dp)
+                .clip(RoundedCornerShape(card))
+                .background(Background),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val s = size.minDimension
+                val stroke = Stroke(
+                    width = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)),
+                )
                 drawRoundRect(
-                    color = VantaBorder,
-                    cornerRadius = CornerRadius(16.dp.toPx()),
+                    color = Border,
+                    cornerRadius = CornerRadius(card.toPx()),
                     size = Size(size.width, size.height),
-                    style = Stroke(
-                        width = 1.5.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)),
-                    ),
+                    style = stroke,
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                VantaIcon(Glyph.QR, Modifier.size(44.dp), VantaFaint)
-                Spacer(Modifier.height(8.dp))
-                Text(
+                VantaIcon(Glyph.QR, Modifier.size(48.dp), TextDisabled)
+                Spacer(Modifier.height(group))
+                VantaText(
                     text = "PAIRING OFFLINE",
-                    color = VantaFaint,
-                    fontSize = 9.sp,
+                    style = monoSmall,
+                    color = TextDisabled,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.6.sp,
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
+                Spacer(Modifier.height(xs))
+                VantaText(
                     text = "No real session to encode",
-                    color = VantaMuted.copy(alpha = 0.7f),
-                    fontSize = 8.sp,
+                    style = labelSmall,
+                    color = TextTertiary,
                     textAlign = TextAlign.Center,
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
+        Spacer(Modifier.height(group))
+        VantaText(
             text = "The QR area stays empty until a genuine pairing session exists.",
-            color = VantaFaint,
-            fontSize = 9.sp,
+            style = labelSmall,
+            color = TextDisabled,
             textAlign = TextAlign.Center,
         )
     }
@@ -331,52 +318,38 @@ private fun RoadmapRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = VantaText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = detail,
-                color = VantaMuted,
-                fontSize = 9.sp,
-            )
+        Column(modifier = Modifier.weight(1f)) {
+            VantaText(text = title, style = labelMedium, color = TextPrimary, fontWeight = FontWeight.Medium)
+            VantaText(text = detail, style = labelSmall, color = TextTertiary)
         }
-        MiniChip(text = value, color = VantaFaint)
+        VantaChip(text = value, variant = ChipVariant.Default)
     }
 }
 
 @Composable
 private fun StepRow(number: String, text: String) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = xs),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = Modifier
-                .size(20.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(VantaPurple.copy(alpha = 0.18f))
-                .border(1.dp, VantaPurple.copy(alpha = 0.45f), RoundedCornerShape(6.dp)),
+                .size(24.dp)
+                .clip(RoundedCornerShape(md))
+                .background(Purple.copy(alpha = 0.16f))
+                .border(1.dp, Purple.copy(alpha = 0.4f), RoundedCornerShape(md)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = number,
-                color = VantaPurple,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            VantaText(text = number, style = monoSmall, color = Purple, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.width(9.dp))
-        Text(
+        Spacer(Modifier.width(group))
+        VantaText(
             text = text,
-            color = VantaMuted,
-            fontSize = 10.sp,
+            style = labelSmall,
+            color = TextTertiary,
             modifier = Modifier.weight(1f),
         )
     }

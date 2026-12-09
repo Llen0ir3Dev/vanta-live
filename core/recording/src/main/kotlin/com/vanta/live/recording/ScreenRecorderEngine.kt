@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import androidx.core.content.ContextCompat
+import com.vanta.live.audiofx.AudioProcessor
 import java.io.FileDescriptor
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.log10
@@ -79,6 +80,11 @@ class ScreenRecorderEngine(
     private var videoFirstPtsUs = -1L
     private var audioSamples = 0L
     private var audioBufferBytes = 16_384
+
+    /** Optional real-time audio processor (noise gate, compressor, EQ, etc.). */
+    private var audioProcessor: AudioProcessor? = config.audio.audioProcessor
+    /** Temporary buffer for in-place audio processing (16-bit PCM). */
+    private var audioProcessBuffer: ShortArray = ShortArray(0)
 
     private var totalBytes = 0L
     private var framesWindow = 0
@@ -245,6 +251,16 @@ class ScreenRecorderEngine(
                 return false
             }
 
+            // Initialize audio processor if provided
+            audioProcessor?.let { processor ->
+                processor.reset()
+                // Ensure process buffer is large enough
+                val frameSize = audioBufferBytes / BYTES_PER_SAMPLE
+                if (audioProcessBuffer.size < frameSize * CHANNEL_COUNT) {
+                    audioProcessBuffer = ShortArray(frameSize * CHANNEL_COUNT)
+                }
+            }
+
             audioRecord = record
             audioCodec = codec
             true
@@ -398,13 +414,27 @@ class ScreenRecorderEngine(
                     sleepQuietly(5)
                     continue
                 }
-                if (muted) {
-                    java.util.Arrays.fill(pcm, 0, read, 0.toByte())
-                    AudioLevelBus.publish(0f)
-                } else {
+
+                // Process audio through optional processor before gain/level
+                if (!muted) {
+                    audioProcessor?.let { processor ->
+                        // Convert ByteArray (LE 16-bit) to ShortArray for processing
+                        val frameCount = read / BYTES_PER_SAMPLE
+                        if (audioProcessBuffer.size < frameCount * CHANNEL_COUNT) {
+                            audioProcessBuffer = ShortArray(frameCount * CHANNEL_COUNT)
+                        }
+                        byteArrayToShortArray(pcm, audioProcessBuffer, read)
+                        processor.process(audioProcessBuffer, audioProcessBuffer, config.audio.sampleRate, CHANNEL_COUNT)
+                        shortArrayToByteArray(audioProcessBuffer, pcm, read)
+                    }
+
                     applyGain(pcm, read, config.audio.gain)
                     publishLevel(pcm, read)
+                } else {
+                    java.util.Arrays.fill(pcm, 0, read, 0.toByte())
+                    AudioLevelBus.publish(0f)
                 }
+
                 queuePcm(codec, pcm, read)
                 drainAudio(codec, info, finalDrain = false)
             }
@@ -660,6 +690,32 @@ class ScreenRecorderEngine(
         val db = 20.0 * log10(rms.coerceAtLeast(1e-5))
         val level = ((db + 60.0) / 60.0).toFloat().coerceIn(0f, 1f)
         AudioLevelBus.publish(level)
+    }
+
+    /** Converts 16-bit LE byte array to ShortArray (in-place conversion). */
+    private fun byteArrayToShortArray(pcm: ByteArray, output: ShortArray, length: Int) {
+        var i = 0
+        var j = 0
+        while (i + 1 < length && j < output.size) {
+            val lo = pcm[i].toInt() and 0xFF
+            val hi = pcm[i + 1].toInt()
+            output[j] = ((hi shl 8) or lo).toShort()
+            i += 2
+            j++
+        }
+    }
+
+    /** Converts ShortArray back to 16-bit LE byte array. */
+    private fun shortArrayToByteArray(input: ShortArray, output: ByteArray, length: Int) {
+        var i = 0
+        var j = 0
+        while (i < input.size && j + 1 < length) {
+            val sample = input[i].toInt()
+            output[j] = (sample and 0xFF).toByte()
+            output[j + 1] = ((sample shr 8) and 0xFF).toByte()
+            i++
+            j += 2
+        }
     }
 
     private companion object {

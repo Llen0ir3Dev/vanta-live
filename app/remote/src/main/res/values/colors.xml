@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary colors - VANTA purple -->
+    <color name="remote_primary">#7C4DFF</color>
+    <color name="remote_primary_variant">#651FFF</color>
+    <color name="remote_primary_container">#E8E0FF</color>
+    <color name="remote_on_primary">#FFFFFF</color>
+    <color name="remote_on_primary_container">#1D004B</color>
+
+    <!-- Secondary colors - Teal accent -->
+    <color name="remote_secondary">#00BFA6</color>
+    <color name="remote_secondary_variant">#009688</color>
+    <color name="remote_secondary_container">#A7F3EC</color>
+    <color name="remote_on_secondary">#000000</color>
+    <color name="remote_on_secondary_container">#003833</color>
+
+    <!-- Tertiary colors - Orange for warnings/recording -->
+    <color name="remote_tertiary">#FF6D00</color>
+    <color name="remote_tertiary_variant">#E65100</color>
+    <color name="remote_tertiary_container">#FFD8A8</color>
+    <color name="remote_on_tertiary">#FFFFFF</color>
+    <color name="remote_on_tertiary_container">#3E1D00</color>
+
+    <!-- Error -->
+    <color name="remote_error">#FF4D4D</color>
+    <color name="remote_error_container">#FFDAD6</color>
+    <color name="remote_on_error">#FFFFFF</color>
+    <color name="remote_on_error_container">#410002</color>
+
+    <!-- Background / Surface -->
+    <color name="remote_background">#121212</color>
+    <color name="remote_surface">#1E1E1E</color>
+    <color name="remote_surface_variant">#2C2C2C</color>
+    <color name="remote_surface_container">#282828</color>
+    <color name="remote_surface_container_high">#323232</color>
+    <color name="remote_surface_container_highest">#3C3C3C</color>
+    <color name="remote_on_background">#FFFFFF</color>
+    <color name="remote_on_surface">#FFFFFF</color>
+    <color name="remote_on_surface_variant">#B0B0B0</color>
+
+    <!-- Outline -->
+    <color name="remote_outline">#7A7A7A</color>
+    <color name="remote_outline_variant">#4A4A4A</color>
+
+    <!-- Standard -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+
+    <!-- Connection states -->
+    <color name="remote_connected">#00BFA6</color>
+    <color name="remote_connecting">#FFB300</color>
+    <color name="remote_disconnected">#FF4D4D</color>
+    <color name="remote_idle">#7A7A7A</color>
+</resources>

@@ -2,6 +2,7 @@ package com.vanta.live.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vanta.live.VantaApplication
 import com.vanta.live.capture.RecordingService
 import com.vanta.live.data.ImageStore
@@ -19,6 +20,7 @@ import com.vanta.live.recording.EncoderCapabilities
 import com.vanta.live.recording.RecordingPhase
 import com.vanta.live.recording.RecordingState
 import com.vanta.live.recording.RecordingStatusBus
+import com.vanta.live.streaming.StreamViewModel
 import kotlinx.coroutines.flow.StateFlow
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,6 +31,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val project: StateFlow<StudioProject> = container.projectStore.project
     val recordings: StateFlow<List<RecordingEntry>> = container.recordingsRepository.entries
     val recording: StateFlow<RecordingState> = RecordingStatusBus.state
+
+    /** Streaming ViewModel for Go Live integration. */
+    val streamViewModel: StreamViewModel = viewModel()
 
     /** Profiles this device's encoder actually advertises. */
     val supportedPresets: List<VideoPreset> = VideoPreset.values()

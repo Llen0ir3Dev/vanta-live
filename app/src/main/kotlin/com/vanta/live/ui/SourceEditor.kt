@@ -2,8 +2,6 @@ package com.vanta.live.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,23 +40,8 @@ import androidx.compose.ui.unit.sp
 import com.vanta.live.model.SourceConfig
 import com.vanta.live.model.SourceProps
 import com.vanta.live.model.SourceType
-import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.InfoNote
-import com.vanta.live.ui.components.SectionLabel
-import com.vanta.live.ui.components.SourceTypeBadge
-import com.vanta.live.ui.components.VantaButton
-import com.vanta.live.ui.components.VantaIconButton
-import com.vanta.live.ui.components.VantaSlider
-import com.vanta.live.ui.components.parseHexColor
-import com.vanta.live.ui.components.percentString
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaLive
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.components.*
+import com.vanta.live.ui.theme.*
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -87,7 +70,7 @@ fun SourceEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = VantaSurfaceElevated,
+        containerColor = SurfaceElevated,
     ) {
         SourceEditorContent(
             source = source,
@@ -99,9 +82,9 @@ fun SourceEditorSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = screen),
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(xxl))
     }
 }
 
@@ -117,36 +100,33 @@ fun SourceEditorContent(
     var nameDraft by remember(source.id) { mutableStateOf(source.name) }
     val transform = source.transform
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(section)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             SourceTypeBadge(source.type)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = source.type.title,
-                    color = VantaText,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                )
-                Text(
-                    text = "Layer ${if (source.locked) "locked" else "editable"}",
-                    color = VantaMuted,
-                    fontSize = 11.sp,
-                )
+            Spacer(Modifier.width(group))
+            Column(modifier = Modifier.weight(1f)) {
+                VantaText(text = source.type.title, style = titleMedium, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                VantaText(text = "Layer ${if (source.locked) "locked" else "editable"}", style = labelSmall, color = TextTertiary)
             }
             VantaIconButton(
-                glyph = Glyph.LAYERS,
-                contentDescription = "Duplicate source",
                 onClick = onDuplicate,
                 enabled = !source.type.isCanvas,
-            )
+                variant = IconButtonVariant.Standard,
+                contentDescription = "Duplicate source",
+            ) {
+                VantaIcon(Glyph.LAYERS, Modifier.size(18.dp), TextSecondary)
+            }
             VantaIconButton(
-                glyph = Glyph.DELETE,
-                contentDescription = "Delete source",
                 onClick = onDelete,
-                tint = VantaLive,
                 enabled = !source.type.isCanvas,
-            )
+                variant = IconButtonVariant.Destructive,
+                contentDescription = "Delete source",
+            ) {
+                VantaIcon(Glyph.DELETE, Modifier.size(18.dp), Live)
+            }
         }
 
         OutlinedTextField(
@@ -158,102 +138,92 @@ fun SourceEditorContent(
                 }
             },
             singleLine = true,
-            label = { Text("Source name") },
+            label = { VantaText(text = "Source Name", style = labelSmall, color = TextTertiary) },
             modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
+                containerColor = Surface,
+                unfocusedContainerColor = Surface,
+                focusedContainerColor = Surface,
+                cursorColor = PurpleElectric,
+                labelColor = TextTertiary,
+                placeholderColor = TextDisabled,
+                textColor = TextPrimary,
+                leadingIconColor = TextTertiary,
+                trailingIconColor = TextTertiary,
+                errorContainerColor = Live.copy(alpha = 0.1f),
+                errorLabelColor = Live,
+            ),
         )
 
         if (source.type.isCanvas) {
-            InfoNote(
-                text = "The device display is the fixed program canvas. Its size and position are locked; overlays move on top of it.",
+            InfoBanner(
+                message = "The device display is the fixed program canvas. Its size and position are locked; overlays move on top of it.",
+                variant = InfoVariant.Info,
             )
             return@Column
         }
 
-        SectionLabel("Layer")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TogglePill(
-                label = if (source.visible) "Visible" else "Hidden",
-                active = source.visible,
-                glyph = if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
-                accent = VantaCyan,
-                onClick = { onUpdate { it.copy(visible = !it.visible) } },
-            )
-            TogglePill(
-                label = if (source.locked) "Locked" else "Unlocked",
-                active = source.locked,
-                glyph = if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
-                accent = VantaPurple,
-                onClick = { onUpdate { it.copy(locked = !it.locked) } },
-            )
+        VantaSection(title = "Layer") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(inlineSm),
+            ) {
+                TogglePill(
+                    label = if (source.visible) "Visible" else "Hidden",
+                    active = source.visible,
+                    glyph = if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
+                    accent = Cyan,
+                    onClick = { onUpdate { it.copy(visible = !it.visible) } },
+                )
+                TogglePill(
+                    label = if (source.locked) "Locked" else "Unlocked",
+                    active = source.locked,
+                    glyph = if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
+                    accent = Purple,
+                    onClick = { onUpdate { it.copy(locked = !it.locked) } },
+                )
+            }
         }
 
-        SectionLabel("Transform")
-        TransformSlider(
-            label = "Position X",
-            value = transform.x,
-            range = -0.5f..1.5f,
-            valueLabel = percentString(transform.x),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(x = value).sanitized()) } }
-        TransformSlider(
-            label = "Position Y",
-            value = transform.y,
-            range = -0.5f..1.5f,
-            valueLabel = percentString(transform.y),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(y = value).sanitized()) } }
-        TransformSlider(
-            label = "Width",
-            value = transform.width,
-            range = 0.05f..1.5f,
-            valueLabel = percentString(transform.width),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(width = value).sanitized()) } }
-        TransformSlider(
-            label = "Height",
-            value = transform.height,
-            range = 0.05f..1.5f,
-            valueLabel = percentString(transform.height),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(height = value).sanitized()) } }
-        TransformSlider(
-            label = "Rotation",
-            value = transform.rotationDeg,
-            range = 0f..360f,
-            valueLabel = "${transform.rotationDeg.roundToInt()}°",
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(rotationDeg = value).sanitized()) } }
-        TransformSlider(
-            label = "Opacity",
-            value = transform.opacity,
-            range = 0f..1f,
-            valueLabel = percentString(transform.opacity),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(opacity = value).sanitized()) } }
+        VantaSection(title = "Transform") {
+            TransformSliderRow("Position X", transform.x, -0.5f..1.5f, percentString(transform.x)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(x = value).sanitized()) }
+            }
+            TransformSliderRow("Position Y", transform.y, -0.5f..1.5f, percentString(transform.y)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(y = value).sanitized()) }
+            }
+            TransformSliderRow("Width", transform.width, 0.05f..1.5f, percentString(transform.width)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(width = value).sanitized()) }
+            }
+            TransformSliderRow("Height", transform.height, 0.05f..1.5f, percentString(transform.height)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(height = value).sanitized()) }
+            }
+            TransformSliderRow("Rotation", transform.rotationDeg, 0f..360f, "${transform.rotationDeg.roundToInt()}°") { value ->
+                onUpdate { it.copy(transform = it.transform.copy(rotationDeg = value).sanitized()) }
+            }
+            TransformSliderRow("Opacity", transform.opacity, 0f..1f, percentString(transform.opacity)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(opacity = value).sanitized()) }
+            }
+        }
 
-        SectionLabel("Crop")
-        TransformSlider(
-            label = "Crop left",
-            value = transform.cropLeft,
-            range = 0f..0.45f,
-            valueLabel = percentString(transform.cropLeft),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(cropLeft = value).sanitized()) } }
-        TransformSlider(
-            label = "Crop top",
-            value = transform.cropTop,
-            range = 0f..0.45f,
-            valueLabel = percentString(transform.cropTop),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(cropTop = value).sanitized()) } }
-        TransformSlider(
-            label = "Crop right",
-            value = transform.cropRight,
-            range = 0f..0.45f,
-            valueLabel = percentString(transform.cropRight),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(cropRight = value).sanitized()) } }
-        TransformSlider(
-            label = "Crop bottom",
-            value = transform.cropBottom,
-            range = 0f..0.45f,
-            valueLabel = percentString(transform.cropBottom),
-        ) { value -> onUpdate { it.copy(transform = it.transform.copy(cropBottom = value).sanitized()) } }
+        VantaSection(title = "Crop") {
+            TransformSliderRow("Crop Left", transform.cropLeft, 0f..0.45f, percentString(transform.cropLeft)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(cropLeft = value).sanitized()) }
+            }
+            TransformSliderRow("Crop Top", transform.cropTop, 0f..0.45f, percentString(transform.cropTop)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(cropTop = value).sanitized()) }
+            }
+            TransformSliderRow("Crop Right", transform.cropRight, 0f..0.45f, percentString(transform.cropRight)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(cropRight = value).sanitized()) }
+            }
+            TransformSliderRow("Crop Bottom", transform.cropBottom, 0f..0.45f, percentString(transform.cropBottom)) { value ->
+                onUpdate { it.copy(transform = it.transform.copy(cropBottom = value).sanitized()) }
+            }
+        }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(inlineSm)) {
             VantaButton(
-                text = "Reset transform",
+                text = "Reset Transform",
                 onClick = {
                     onUpdate {
                         it.copy(
@@ -261,10 +231,11 @@ fun SourceEditorContent(
                         )
                     }
                 },
-                primary = false,
+                variant = ButtonVariant.Secondary,
+                size = ButtonSize.Small,
             )
             VantaButton(
-                text = "Reset crop",
+                text = "Reset Crop",
                 onClick = {
                     onUpdate {
                         it.copy(
@@ -277,215 +248,204 @@ fun SourceEditorContent(
                         )
                     }
                 },
-                primary = false,
+                variant = ButtonVariant.Secondary,
+                size = ButtonSize.Small,
             )
         }
 
         when (source.type) {
             SourceType.TEXT -> {
-                SectionLabel("Text")
-                OutlinedTextField(
-                    value = source.property(SourceProps.TEXT),
-                    onValueChange = { value ->
-                        onUpdate { it.copy(properties = it.properties + (SourceProps.TEXT to value)) }
-                    },
-                    label = { Text("Content") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TransformSlider(
-                    label = "Font size",
-                    value = (source.property(SourceProps.FONT_SIZE, "64").toFloatOrNull() ?: 64f)
-                        .coerceIn(12f, 160f),
-                    range = 12f..160f,
-                    valueLabel = "${(source.property(SourceProps.FONT_SIZE, "64").toFloatOrNull() ?: 64f).roundToInt()} pt",
-                ) { value ->
-                    onUpdate {
-                        it.copy(
-                            properties = it.properties + (
-                                SourceProps.FONT_SIZE to value.roundToInt().toString()
-                                ),
-                        )
-                    }
-                }
-                SectionLabel("Alignment")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AlignChip("Left", SourceProps.ALIGN_START, source, onUpdate)
-                    AlignChip("Center", SourceProps.ALIGN_CENTER, source, onUpdate)
-                    AlignChip("Right", SourceProps.ALIGN_END, source, onUpdate)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SelectChip(
-                        label = "Bold",
-                        selected = source.property(SourceProps.FONT_WEIGHT, SourceProps.WEIGHT_NORMAL) ==
-                            SourceProps.WEIGHT_BOLD,
-                        onClick = {
-                            val bold = source.property(
-                                SourceProps.FONT_WEIGHT,
-                                SourceProps.WEIGHT_NORMAL,
-                            ) == SourceProps.WEIGHT_BOLD
-                            onUpdate {
-                                it.copy(
-                                    properties = it.properties + (
-                                        SourceProps.FONT_WEIGHT to if (bold) {
-                                            SourceProps.WEIGHT_NORMAL
-                                        } else {
-                                            SourceProps.WEIGHT_BOLD
-                                        }
-                                        ),
-                                )
-                            }
+                VantaSection(title = "Text") {
+                    OutlinedTextField(
+                        value = source.property(SourceProps.TEXT),
+                        onValueChange = { value ->
+                            onUpdate { it.copy(properties = it.properties + (SourceProps.TEXT to value)) }
                         },
+                        label = { VantaText(text = "Content", style = labelSmall, color = TextTertiary) },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
+                            containerColor = Surface,
+                            unfocusedContainerColor = Surface,
+                            focusedContainerColor = Surface,
+                            cursorColor = PurpleElectric,
+                            labelColor = TextTertiary,
+                            placeholderColor = TextDisabled,
+                            textColor = TextPrimary,
+                            leadingIconColor = TextTertiary,
+                            trailingIconColor = TextTertiary,
+                        ),
                     )
-                }
-                SectionLabel("Text colour")
-                PaletteRow(
-                    selected = source.property(SourceProps.TEXT_COLOR, "#FFFFFFFF"),
-                    includeTransparent = false,
-                ) { hex ->
-                    onUpdate {
-                        it.copy(properties = it.properties + (SourceProps.TEXT_COLOR to hex))
+
+                    val fontSize = source.property(SourceProps.FONT_SIZE, "64").toFloatOrNull() ?: 64f
+                    TransformSliderRow(
+                        "Font Size",
+                        fontSize.coerceIn(12f, 160f),
+                        12f..160f,
+                        "${fontSize.roundToInt()} pt",
+                    ) { value ->
+                        onUpdate {
+                            it.copy(properties = it.properties + (SourceProps.FONT_SIZE to value.roundToInt().toString()))
+                        }
                     }
-                }
-                SectionLabel("Background")
-                PaletteRow(
-                    selected = source.property(
-                        SourceProps.BACKGROUND_COLOR,
-                        SourceProps.TRANSPARENT,
-                    ),
-                    includeTransparent = true,
-                ) { hex ->
-                    onUpdate {
-                        it.copy(properties = it.properties + (SourceProps.BACKGROUND_COLOR to hex))
+
+                    VantaSection(title = "Alignment") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(inlineSm),
+                        ) {
+                            AlignChip("Left", SourceProps.ALIGN_START, source, onUpdate)
+                            AlignChip("Center", SourceProps.ALIGN_CENTER, source, onUpdate)
+                            AlignChip("Right", SourceProps.ALIGN_END, source, onUpdate)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(inlineSm),
+                        ) {
+                            SelectChip(
+                                label = "Bold",
+                                selected = source.property(SourceProps.FONT_WEIGHT, SourceProps.WEIGHT_NORMAL) == SourceProps.WEIGHT_BOLD,
+                                onClick = {
+                                    val bold = source.property(SourceProps.FONT_WEIGHT, SourceProps.WEIGHT_NORMAL) == SourceProps.WEIGHT_BOLD
+                                    onUpdate {
+                                        it.copy(properties = it.properties + (
+                                            SourceProps.FONT_WEIGHT to if (bold) SourceProps.WEIGHT_NORMAL else SourceProps.WEIGHT_BOLD
+                                        ))
+                                    }
+                                },
+                            )
+                        }
                     }
+
+                    VantaSection(title = "Text Colour") {
+                        PaletteRow(
+                            selected = source.property(SourceProps.TEXT_COLOR, "#FFFFFFFF"),
+                            includeTransparent = false,
+                        ) { hex ->
+                            onUpdate { it.copy(properties = it.properties + (SourceProps.TEXT_COLOR to hex)) }
+                        }
+                    }
+
+                    VantaSection(title = "Background") {
+                        PaletteRow(
+                            selected = source.property(SourceProps.BACKGROUND_COLOR, SourceProps.TRANSPARENT),
+                            includeTransparent = true,
+                        ) { hex ->
+                            onUpdate { it.copy(properties = it.properties + (SourceProps.BACKGROUND_COLOR to hex)) }
+                        }
+                    )
                 }
             }
 
             SourceType.COLOR -> {
-                SectionLabel("Colour")
-                PaletteRow(
-                    selected = source.property(SourceProps.COLOR, "#FF7C3AED"),
-                    includeTransparent = false,
-                ) { hex ->
-                    onUpdate { it.copy(properties = it.properties + (SourceProps.COLOR to hex)) }
+                VantaSection(title = "Colour") {
+                    PaletteRow(
+                        selected = source.property(SourceProps.COLOR, "#FF7C3AED"),
+                        includeTransparent = false,
+                    ) { hex ->
+                        onUpdate { it.copy(properties = it.properties + (SourceProps.COLOR to hex)) }
+                    }
                 }
             }
 
             SourceType.SHAPE -> {
-                SectionLabel("Shape")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SelectChip(
-                        label = "Rectangle",
-                        selected = source.property(SourceProps.SHAPE, SourceProps.SHAPE_RECTANGLE) ==
-                            SourceProps.SHAPE_RECTANGLE,
-                        onClick = {
-                            onUpdate {
-                                it.copy(
-                                    properties = it.properties + (
-                                        SourceProps.SHAPE to SourceProps.SHAPE_RECTANGLE
-                                        ),
-                                )
-                            }
-                        },
-                    )
-                    SelectChip(
-                        label = "Ellipse",
-                        selected = source.property(SourceProps.SHAPE, SourceProps.SHAPE_RECTANGLE) ==
-                            SourceProps.SHAPE_ELLIPSE,
-                        onClick = {
-                            onUpdate {
-                                it.copy(
-                                    properties = it.properties + (
-                                        SourceProps.SHAPE to SourceProps.SHAPE_ELLIPSE
-                                        ),
-                                )
-                            }
-                        },
-                    )
-                }
-                SectionLabel("Colour")
-                PaletteRow(
-                    selected = source.property(SourceProps.COLOR, "#FF22D3EE"),
-                    includeTransparent = false,
-                ) { hex ->
-                    onUpdate { it.copy(properties = it.properties + (SourceProps.COLOR to hex)) }
-                }
-                TransformSlider(
-                    label = "Corner radius",
-                    value = (source.property(SourceProps.CORNER_RADIUS, "0").toFloatOrNull() ?: 0f)
-                        .coerceIn(0f, 0.5f),
-                    range = 0f..0.5f,
-                    valueLabel = percentString(
-                        source.property(SourceProps.CORNER_RADIUS, "0").toFloatOrNull() ?: 0f,
-                    ),
-                ) { value ->
-                    onUpdate {
-                        it.copy(
-                            properties = it.properties + (
-                                SourceProps.CORNER_RADIUS to value.toString()
-                                ),
+                VantaSection(title = "Shape") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(inlineSm),
+                    ) {
+                        SelectChip(
+                            label = "Rectangle",
+                            selected = source.property(SourceProps.SHAPE, SourceProps.SHAPE_RECTANGLE) == SourceProps.SHAPE_RECTANGLE,
+                            onClick = {
+                                onUpdate { it.copy(properties = it.properties + (SourceProps.SHAPE to SourceProps.SHAPE_RECTANGLE)) }
+                            },
+                        )
+                        SelectChip(
+                            label = "Ellipse",
+                            selected = source.property(SourceProps.SHAPE, SourceProps.SHAPE_RECTANGLE) == SourceProps.SHAPE_ELLIPSE,
+                            onClick = {
+                                onUpdate { it.copy(properties = it.properties + (SourceProps.SHAPE to SourceProps.SHAPE_ELLIPSE)) }
+                            },
                         )
                     }
                 }
-                TransformSlider(
-                    label = "Outline width",
-                    value = (source.property(SourceProps.STROKE_WIDTH, "0").toFloatOrNull() ?: 0f)
-                        .coerceIn(0f, 16f),
-                    range = 0f..16f,
-                    valueLabel = "${(source.property(SourceProps.STROKE_WIDTH, "0").toFloatOrNull() ?: 0f).roundToInt()}",
-                ) { value ->
-                    onUpdate {
-                        it.copy(
-                            properties = it.properties + (
-                                SourceProps.STROKE_WIDTH to value.roundToInt().toString()
-                                ),
-                        )
+
+                VantaSection(title = "Colour") {
+                    PaletteRow(
+                        selected = source.property(SourceProps.COLOR, "#FF22D3EE"),
+                        includeTransparent = false,
+                    ) { hex ->
+                        onUpdate { it.copy(properties = it.properties + (SourceProps.COLOR to hex)) }
                     }
+                }
+
+                val cornerRadius = source.property(SourceProps.CORNER_RADIUS, "0").toFloatOrNull() ?: 0f
+                TransformSliderRow("Corner Radius", cornerRadius.coerceIn(0f, 0.5f), 0f..0.5f, percentString(cornerRadius)) { value ->
+                    onUpdate { it.copy(properties = it.properties + (SourceProps.CORNER_RADIUS to value.toString())) }
+                }
+
+                val strokeWidth = source.property(SourceProps.STROKE_WIDTH, "0").toFloatOrNull() ?: 0f
+                TransformSliderRow("Outline Width", strokeWidth.coerceIn(0f, 16f), 0f..16f, "${strokeWidth.roundToInt()}") { value ->
+                    onUpdate { it.copy(properties = it.properties + (SourceProps.STROKE_WIDTH to value.roundToInt().toString())) }
                 }
             }
 
             SourceType.IMAGE, SourceType.OVERLAY -> {
-                SectionLabel("Image")
-                val path = source.property(SourceProps.IMAGE_URI)
-                InfoNote(
-                    text = if (path.isBlank()) {
-                        "No image selected yet. Images are copied into VANTA storage so scenes survive a restart."
-                    } else {
-                        "Stored in VANTA: ${File(path).name}"
-                    },
-                )
-                VantaButton(
-                    text = if (path.isBlank()) "Choose image" else "Replace image",
-                    onClick = onPickImage,
-                    glyph = Glyph.IMAGE,
-                )
+                VantaSection(title = "Image") {
+                    val path = source.property(SourceProps.IMAGE_URI)
+                    InfoBanner(
+                        message = if (path.isBlank()) {
+                            "No image selected yet. Images are copied into VANTA storage so scenes survive a restart."
+                        } else {
+                            "Stored in VANTA: ${File(path).name}"
+                        },
+                        variant = InfoVariant.Info,
+                    )
+                    VantaButton(
+                        text = if (path.isBlank()) "Choose Image" else "Replace Image",
+                        onClick = onPickImage,
+                        variant = ButtonVariant.Primary,
+                        size = ButtonSize.Medium,
+                        leadingIcon = { VantaIcon(Glyph.IMAGE, Modifier.size(16.dp), TextInverse) },
+                    )
+                }
             }
 
             else -> {
-                InfoNote(
-                    text = "${source.type.title} sources are not active in this build. They are marked as planned on the Sources screen.",
+                InfoBanner(
+                    message = "${source.type.title} sources are not active in this build. They are marked as planned on the Sources screen.",
+                    variant = InfoVariant.Warning,
                 )
             }
         }
 
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(group))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(inlineSm),
+        ) {
             VantaButton(
-                text = "Duplicate layer",
+                text = "Duplicate Layer",
                 onClick = onDuplicate,
-                glyph = Glyph.LAYERS,
-                primary = false,
+                variant = ButtonVariant.Secondary,
+                size = ButtonSize.Medium,
+                leadingIcon = { VantaIcon(Glyph.LAYERS, Modifier.size(16.dp), TextPrimary) },
             )
-            TextButton(onClick = onDelete) {
-                Text("Delete layer", color = VantaLive)
-            }
+            VantaButton(
+                text = "Delete Layer",
+                onClick = onDelete,
+                variant = ButtonVariant.Destructive,
+                size = ButtonSize.Medium,
+            )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(section))
     }
 }
 
 @Composable
-private fun TransformSlider(
+private fun TransformSliderRow(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -498,6 +458,7 @@ private fun TransformSlider(
         valueRange = range,
         onValueChange = onValueChange,
         valueLabel = valueLabel,
+        accentColor = PurpleElectric,
     )
 }
 
@@ -509,39 +470,27 @@ private fun TogglePill(
     accent: Color,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (active) accent.copy(alpha = 0.14f) else VantaSurface)
-            .border(
-                1.dp,
-                if (active) accent.copy(alpha = 0.5f) else VantaBorder,
-                RoundedCornerShape(50),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    VantaIconButton(
+        onClick = onClick,
+        variant = if (active) IconButtonVariant.Tonal else IconButtonVariant.Ghost,
+        contentDescription = label,
     ) {
-        com.vanta.live.ui.components.VantaIcon(
-            glyph = glyph,
-            modifier = Modifier.size(14.dp),
-            tint = if (active) accent else VantaMuted,
-        )
-        Text(
-            text = label,
-            color = if (active) accent else VantaMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = inline, vertical = xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(inlineSm),
+        ) {
+            VantaIcon(glyph = glyph, modifier = Modifier.size(16.dp), tint = if (active) accent else TextTertiary)
+            VantaText(text = label, style = labelMedium, color = if (active) accent else TextTertiary)
+        }
     }
 }
 
 @Composable
 private fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    com.vanta.live.ui.components.ChoiceChip(
-        label = label,
-        selected = selected,
+    VantaChip(
+        text = label,
+        variant = if (selected) ChipVariant.Selected else ChipVariant.Default,
         onClick = onClick,
     )
 }
@@ -571,34 +520,34 @@ private fun PaletteRow(
     val colors = if (includeTransparent) SourcePalette else SourcePalette.filterNot { it == "#00000000" }
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(inlineSm),
     ) {
         colors.forEach { hex ->
             val color = parseHexColor(hex, Color.Transparent)
             val isSelected = selected.equals(hex, ignoreCase = true)
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(if (color.alpha == 0f) VantaSurface else color)
+                    .background(if (color.alpha == 0f) Surface else color)
                     .border(
                         width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) VantaCyan else VantaBorder,
+                        color = if (isSelected) Cyan else Border,
                         shape = CircleShape,
                     )
                     .clickable { onSelect(hex) },
                 contentAlignment = Alignment.Center,
             ) {
                 if (color.alpha == 0f) {
-                    Canvas(Modifier.size(30.dp)) {
+                    Canvas(Modifier.size(32.dp)) {
                         drawLine(
-                            color = VantaLive.copy(alpha = 0.8f),
+                            color = Live.copy(alpha = 0.8f),
                             start = Offset(size.width * 0.2f, size.height * 0.8f),
                             end = Offset(size.width * 0.8f, size.height * 0.2f),
                             strokeWidth = 2f,
                         )
                         drawCircle(
-                            color = VantaBorder,
+                            color = Border,
                             radius = size.minDimension / 2f - 1f,
                             style = Stroke(width = 1f),
                         )
