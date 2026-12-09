@@ -219,3 +219,117 @@ val motionSlower = 400
 val easingStandard = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
 val easingDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
 val easingAccelerate = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
+
+// ──────────────────────────────────────────────
+// Backward Compatibility Aliases (for existing code)
+// ──────────────────────────────────────────────
+
+// Radius aliases (old VantaRadius object)
+val VantaRadius = object {
+    val sm = radiusSm
+    val md = radiusMd
+    val lg = radiusLg
+    val xl = radiusXl
+    val pill = radiusPill
+}
+
+// Spacing aliases (old VantaSpacing object)
+val VantaSpacing = object {
+    val xxs = xxs
+    val xs = xs
+    val sm = sm
+    val md = md
+    val lg = lg
+    val xl = xl
+    val xxl = xxl
+}
+
+// Easing aliases (old VantaMotion object)
+val VantaMotion = object {
+    val instant = motionInstant
+    val fast = motionFast
+    val normal = motionNormal
+    val slow = motionSlow
+    val slower = motionSlower
+    val easingStandard = easingStandard
+    val easingDecelerate = easingDecelerate
+    val easingAccelerate = easingAccelerate
+}
+
+// Color aliases (old VantaColors object)
+val VantaColors = object {
+    val Background = Background
+    val BackgroundSecondary = BackgroundSecondary
+    val Surface = Surface
+    val SurfaceElevated = SurfaceElevated
+    val Border = Border
+    val BorderStrong = BorderStrong
+    val Purple = Purple
+    val PurpleElectric = PurpleElectric
+    val Cyan = Cyan
+    val TextPrimary = TextPrimary
+    val TextSecondary = TextSecondary
+    val Live = Live
+    val Success = Success
+    val Warning = Warning
+    val Pink = Color(0xFFF472B6)
+    val OverlayScrim = OverlayScrim
+    val OverlayLight = OverlayLight
+}
+
+// Typography aliases (old VantaTypography object)
+val VantaTypography = object {
+    val displayLarge = displayLarge
+    val displayMedium = displayMedium
+    val displaySmall = displaySmall
+    val headlineLarge = headlineLarge
+    val headlineMedium = headlineMedium
+    val headlineSmall = headlineSmall
+    val titleLarge = titleLarge
+    val titleMedium = titleMedium
+    val titleSmall = titleSmall
+    val bodyLarge = bodyLarge
+    val bodyMedium = bodyMedium
+    val bodySmall = bodySmall
+    val labelLarge = labelLarge
+    val labelMedium = labelMedium
+    val labelSmall = labelSmall
+    val monoLarge = monoLarge
+    val monoMedium = monoMedium
+    val monoSmall = monoSmall
+    val monoTiny = monoTiny
+}
+
+// Radius component aliases (old VantaRadius object properties)
+val card = radiusCard
+val button = radiusButton
+val chip = radiusChip
+val input = radiusInput
+val modal = radiusModal
+
+// Spacing component aliases (old VantaSpacing object properties)
+val inset = inset
+val insetSm = insetSm
+val inline = inline
+val inlineSm = inlineSm
+val group = group
+val section = section
+val screen = screen
+
+// Elevation aliases
+val elevationNone = elevationNone
+val elevationLow = elevationLow
+val elevationMedium = elevationMedium
+val elevationHigh = elevationHigh
+
+// Touch target aliases
+val touchTargetMin = touchTargetMin
+val touchTargetComfortable = touchTargetComfortable
+val touchTargetGenerous = touchTargetGenerous
+
+// Motion aliases
+val motionInstant = motionInstant
+val motionFast = motionFast
+val motionNormal = motionNormal
+val motionSlow = motionSlow
+val motionSlower = motionSlower
