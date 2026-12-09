@@ -20,7 +20,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import androidx.core.content.ContextCompat
-import com.vanta.live.audiofx.AudioProcessor
+
 import java.io.FileDescriptor
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.log10
@@ -81,8 +81,8 @@ class ScreenRecorderEngine(
     private var audioSamples = 0L
     private var audioBufferBytes = 16_384
 
-    /** Optional real-time audio processor (noise gate, compressor, EQ, etc.). */
-    private var audioProcessor: AudioProcessor? = config.audio.audioProcessor
+    /** Optional real-time audio processor (noise gate, compressor, EQ, etc.). V1: not used. */
+    private var audioProcessor: Any? = config.audio.audioProcessor
     /** Temporary buffer for in-place audio processing (16-bit PCM). */
     private var audioProcessBuffer: ShortArray = ShortArray(0)
 
@@ -251,15 +251,7 @@ class ScreenRecorderEngine(
                 return false
             }
 
-            // Initialize audio processor if provided
-            audioProcessor?.let { processor ->
-                processor.reset()
-                // Ensure process buffer is large enough
-                val frameSize = audioBufferBytes / BYTES_PER_SAMPLE
-                if (audioProcessBuffer.size < frameSize * CHANNEL_COUNT) {
-                    audioProcessBuffer = ShortArray(frameSize * CHANNEL_COUNT)
-                }
-            }
+            // V1: Audio processor not used; removed V2 dependency
 
             audioRecord = record
             audioCodec = codec
@@ -415,19 +407,8 @@ class ScreenRecorderEngine(
                     continue
                 }
 
-                // Process audio through optional processor before gain/level
+                // Process audio (V1: no audio processor, just gain and level)
                 if (!muted) {
-                    audioProcessor?.let { processor ->
-                        // Convert ByteArray (LE 16-bit) to ShortArray for processing
-                        val frameCount = read / BYTES_PER_SAMPLE
-                        if (audioProcessBuffer.size < frameCount * CHANNEL_COUNT) {
-                            audioProcessBuffer = ShortArray(frameCount * CHANNEL_COUNT)
-                        }
-                        byteArrayToShortArray(pcm, audioProcessBuffer, read)
-                        processor.process(audioProcessBuffer, audioProcessBuffer, config.audio.sampleRate, CHANNEL_COUNT)
-                        shortArrayToByteArray(audioProcessBuffer, pcm, read)
-                    }
-
                     applyGain(pcm, read, config.audio.gain)
                     publishLevel(pcm, read)
                 } else {
