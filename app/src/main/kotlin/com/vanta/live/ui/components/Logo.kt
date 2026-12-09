@@ -17,8 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -28,8 +31,10 @@ import com.vanta.live.ui.theme.VantaPurpleElectric
 import com.vanta.live.ui.theme.VantaText
 
 /**
- * The VANTA geometric V mark. Purple-to-cyan with a cyan spark. Drawn as real
- * vector geometry, not an emoji or a bitmap.
+ * The VANTA CORE emblem: a six-segment aperture in alternating electric purple
+ * and cyan around a white diamond core. Vector geometry only — no bitmap, no
+ * emoji, no fake glow. The `showSpark` parameter is retained for source
+ * compatibility with earlier call sites.
  */
 @Composable
 fun VantaMark(
@@ -40,28 +45,38 @@ fun VantaMark(
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val brush = Brush.linearGradient(
-            colors = listOf(VantaPurpleElectric, VantaCyan),
-            start = Offset(0f, 0f),
-            end = Offset(w, h),
-        )
-        val v = Path().apply {
-            moveTo(w * 0.14f, h * 0.16f)
-            lineTo(w * 0.5f, h * 0.84f)
-            lineTo(w * 0.86f, h * 0.16f)
-            lineTo(w * 0.66f, h * 0.16f)
-            lineTo(w * 0.5f, h * 0.54f)
-            lineTo(w * 0.34f, h * 0.16f)
-            close()
-        }
-        drawPath(v, brush)
-        if (showSpark) {
-            drawCircle(
-                color = VantaCyan,
-                radius = w * 0.055f,
-                center = Offset(w * 0.5f, h * 0.9f),
+        val strokeWidth = w * 0.15f
+        val inset = strokeWidth / 2f
+        val arcSize = Size(w - strokeWidth, h - strokeWidth)
+
+        // Six aperture blades with even gaps.
+        val gapDegrees = 10f
+        val bladeSweep = 60f - gapDegrees
+        for (i in 0 until 6) {
+            val start = -90f + i * 60f + gapDegrees / 2f
+            drawArc(
+                color = if (i % 2 == 0) VantaPurpleElectric else VantaCyan,
+                startAngle = start,
+                sweepAngle = bladeSweep,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
             )
         }
+
+        // White diamond core.
+        val cx = w / 2f
+        val cy = h / 2f
+        val r = w * 0.155f
+        val core = Path().apply {
+            moveTo(cx, cy - r)
+            lineTo(cx + r, cy)
+            lineTo(cx, cy + r)
+            lineTo(cx - r, cy)
+            close()
+        }
+        drawPath(core, Color.White)
     }
 }
 
@@ -110,8 +125,10 @@ fun VantaWordmark(
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.6.sp,
                 )
-                Spacer(Modifier.width(6.dp))
-                LiveBadge()
+                if (showLive) {
+                    Spacer(Modifier.width(6.dp))
+                    LiveBadge()
+                }
             }
             if (showSlogan) {
                 Text(

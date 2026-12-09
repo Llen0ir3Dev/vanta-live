@@ -4,6 +4,36 @@
 
 ---
 
+## 0. Reality Check (December 2026)
+
+> **V1 ships first, on its own.** The V2 module skeletons exist on disk but are
+> **excluded from the Gradle build** (`settings.gradle.kts`) because they do not
+> yet compile cleanly or have not been validated on a device. The shipping app
+> currently depends only on `:core:model` and `:core:recording`.
+>
+> Current module status:
+>
+> | Module | Code | Compiles | Runtime verified |
+> |--------|------|----------|------------------|
+> | `:core:model` | ✅ | ✅ | ✅ (V1) |
+> | `:core:recording` | ✅ | ✅ | ⚠️ device test pending |
+> | `:core:streaming` | 🚧 RTMP/FLV/AMF0 partial | ⚠️ uncommitted, not built | ❌ |
+> | `:core:webrtc` | 🚧 skeletons | ❌ known errors | ❌ |
+> | `:core:widgets` | 🚧 skeletons | ⚠️ not built | ❌ |
+> | `:core:audio-fx` | 🚧 skeletons | ❌ known errors | ❌ |
+> | `:app:streaming` | 🚧 skeletons | ⚠️ not built | ❌ |
+> | `:app:remote` | 🚧 skeletons | ⚠️ not built | ❌ |
+>
+> **Rule:** a module is re-enabled in `settings.gradle.kts` only after it builds
+> and its unit tests pass *in isolation*, then again after `:app` depends on it.
+> No V2 screen is exposed in the UI until its backing module is enabled.
+>
+> Execution order and exit gates live in
+> [`docs/research/VANTA_IMPROVEMENT_ROADMAP.md`](research/VANTA_IMPROVEMENT_ROADMAP.md).
+> The earlier feature matrix below is the *target*, not current behaviour.
+
+---
+
 ## 1. Current V1 Foundation (Reusable)
 
 | Module | Status | Reuse Level |
