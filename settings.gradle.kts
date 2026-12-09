@@ -17,11 +17,13 @@ dependencyResolutionManagement {
 rootProject.name = "VantaLive"
 
 include(":app")
-include(":app:remote")
-include(":app:streaming")
 include(":core:model")
 include(":core:recording")
-include(":core:streaming")
-include(":core:audio-fx")
-include(":core:widgets")
-include(":core:webrtc")
+
+// V2 modules (disabled for V1 release)
+// include(":app:remote")
+// include(":app:streaming")
+// include(":core:streaming")
+// include(":core:audio-fx")
+// include(":core:widgets")
+// include(":core:webrtc")
