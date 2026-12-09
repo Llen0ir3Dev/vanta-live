@@ -1,6 +1,7 @@
 package com.vanta.live.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,7 @@ fun ScenesScreen(
         item {
             VantaRow(modifier = Modifier.padding(horizontal = 0.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    VantaText(text = "Program scenes", style = titleSmall, color = TextPrimary)
+                    VantaText(text = "Program scenes", style = titleSmall, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                     VantaText(text = "Each scene owns its own layer stack and transforms.", style = bodySmall, color = TextTertiary)
                 }
                 VantaChip(text = "Synced", variant = ChipVariant.Info)
@@ -107,25 +108,28 @@ fun ScenesScreen(
                     onRename = { renameTarget = scene },
                     onDuplicate = { duplicateTarget = scene },
                     onDelete = { deleteTarget = scene },
+                    modifier = Modifier.padding(horizontal = 0.dp),
                 )
             }
         }
 
         item {
-            EmptyState(
-                icon = { VantaIcon(Glyph.SCENES, Modifier.size(24.dp), Purple) },
-                title = "Need another angle?",
-                body = "Create unlimited scenes. Only one scene is live at a time in V1.",
-                action = {
-                    VantaButton(
-                        text = "Add scene",
-                        onClick = { showNewScene = true },
-                        variant = ButtonVariant.Primary,
-                        size = ButtonSize.Medium,
-                        leadingIcon = { VantaIcon(Glyph.ADD, Modifier.size(16.dp), TextInverse) },
-                    )
-                },
-            )
+            Box(modifier = Modifier.padding(horizontal = 0.dp)) {
+                EmptyState(
+                    icon = { VantaIcon(Glyph.SCENES, Modifier.size(24.dp), Purple) },
+                    title = "Need another angle?",
+                    body = "Create unlimited scenes. Only one scene is live at a time in V1.",
+                    action = {
+                        VantaButton(
+                            text = "Add scene",
+                            onClick = { showNewScene = true },
+                            variant = ButtonVariant.Primary,
+                            size = ButtonSize.Medium,
+                            leadingIcon = { VantaIcon(Glyph.ADD, Modifier.size(16.dp), TextInverse) },
+                        )
+                    },
+                )
+            }
         }
     }
 
@@ -141,7 +145,6 @@ fun ScenesScreen(
             onDismiss = { showNewScene = false },
         )
     }
-
     renameTarget?.let { target ->
         TextPromptDialog(
             title = "Rename scene",
@@ -153,7 +156,6 @@ fun ScenesScreen(
             onDismiss = { renameTarget = null },
         )
     }
-
     duplicateTarget?.let { target ->
         ConfirmDialog(
             title = "Duplicate ${target.name}?",
@@ -166,7 +168,6 @@ fun ScenesScreen(
             onDismiss = { duplicateTarget = null },
         )
     }
-
     deleteTarget?.let { target ->
         ConfirmDialog(
             title = "Delete ${target.name}?",
@@ -192,6 +193,7 @@ private fun SceneCard(
     onRename: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     VantaCard(elevated = false) {
         Row(
@@ -559,11 +561,7 @@ private fun LayerStrip(
         )
         return
     }
-
-    androidx.compose.foundation.lazy.LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(inlineSm),
-    ) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(inlineSm)) {
         items(display, key = { it.id }) { source ->
             val selected = source.id == selectedSourceId
             Row(
@@ -648,7 +646,6 @@ private fun EditorTransformPanel(
         }
 
         val t = source.transform
-
         TransformSliderRow("X", t.x, -0.5f..1.5f, percentString(t.x)) { value ->
             onUpdate { it.copy(transform = it.transform.copy(x = value).sanitized()) }
         }
@@ -667,17 +664,13 @@ private fun EditorTransformPanel(
         TransformSliderRow("Opacity", t.opacity, 0f..1f, percentString(t.opacity)) { value ->
             onUpdate { it.copy(transform = it.transform.copy(opacity = value).sanitized()) }
         }
-
         Spacer(Modifier.height(group))
-
         Row(horizontalArrangement = Arrangement.spacedBy(inlineSm)) {
             VantaButton(text = "Reset", onClick = onReset, variant = ButtonVariant.Secondary, size = ButtonSize.Small)
             VantaButton(text = "Properties", onClick = onProperties, variant = ButtonVariant.Secondary, size = ButtonSize.Small, leadingIcon = { VantaIcon(Glyph.EDIT, Modifier.size(14.dp), TextPrimary) })
             VantaButton(text = "Duplicate", onClick = onDuplicate, variant = ButtonVariant.Secondary, size = ButtonSize.Small, leadingIcon = { VantaIcon(Glyph.LAYERS, Modifier.size(14.dp), TextPrimary) })
         }
-
         Spacer(Modifier.height(group))
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Start,

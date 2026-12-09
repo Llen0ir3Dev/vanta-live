@@ -1,6 +1,7 @@
 package com.vanta.live.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,9 +50,7 @@ fun LicensesScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Background),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = screen,
             end = screen,

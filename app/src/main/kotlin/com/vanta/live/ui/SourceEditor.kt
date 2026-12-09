@@ -333,7 +333,7 @@ fun SourceEditorContent(
                         ) { hex ->
                             onUpdate { it.copy(properties = it.properties + (SourceProps.BACKGROUND_COLOR to hex)) }
                         }
-                    )
+                    }
                 }
             }
 
@@ -445,7 +445,7 @@ fun SourceEditorContent(
 }
 
 @Composable
-private fun TransformSliderRow(
+internal fun TransformSliderRow(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,

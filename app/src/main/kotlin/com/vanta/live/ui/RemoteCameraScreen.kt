@@ -205,15 +205,13 @@ private fun DeviceCard(
     subtitle: String,
     accent: Color,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .size(width = 64.dp, height = 104.dp)
                 .clip(RoundedCornerShape(card))
                 .background(SurfaceElevated)
-                .border(1.5.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(card))
+                .border(1.5.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(card))
                 .padding(inline),
         ) {
             Box(
