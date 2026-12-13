@@ -60,6 +60,14 @@ data class BroadcastHistoryItem(
 
 enum class BroadcastStatus { LIVE, UPCOMING, COMPLETE, ERROR, UNKNOWN }
 
+/** Dashboard data that is fetched after sign-in. */
+data class DashboardState(
+    val stats: LivestreamStats = LivestreamStats(),
+    val history: List<BroadcastHistoryItem> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+)
+
 /** Input for creating a real YouTube live broadcast + stream pair. */
 data class LiveStreamDraft(
     val title: String,
@@ -81,6 +89,18 @@ data class CreatedBroadcast(
     val watchUrl: String? = null,
     val aspect: StreamAspect = StreamAspect.LANDSCAPE,
 )
+
+/**
+ * The YouTube operations the UI is allowed to call. Implemented as a thin
+ * REST client over the Data API v3 and the Analytics API.
+ */
+interface YouTubeService {
+    suspend fun channelProfile(): ApiResult<ChannelProfile>
+    suspend fun recentBroadcasts(maxResults: Int = 20): ApiResult<List<BroadcastHistoryItem>>
+    suspend fun livestreamStats(): ApiResult<LivestreamStats>
+    suspend fun createBroadcast(draft: LiveStreamDraft): ApiResult<CreatedBroadcast>
+    suspend fun endBroadcast(broadcastId: String): ApiResult<Unit>
+}
 
 /** Authentication lifecycle exposed to the UI. */
 sealed interface AuthState {
