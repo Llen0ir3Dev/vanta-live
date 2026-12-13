@@ -58,14 +58,9 @@ import com.vanta.live.model.SourceType
 import com.vanta.live.ui.components.Glyph
 import com.vanta.live.ui.components.VantaIcon
 import com.vanta.live.ui.components.parseHexColor
+import com.vanta.live.ui.theme.Vanta
 import com.vanta.live.ui.theme.VantaBg
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaFaint
 import com.vanta.live.ui.theme.VantaGradients
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -100,13 +95,24 @@ fun StagePreview(
     onResize: (sourceId: String, dragLeft: Boolean, dragTop: Boolean, dx: Float, dy: Float) -> Unit =
         { _, _, _, _, _ -> },
     chrome: Boolean = false,
+    /** Stage shape, expressed as width / height. Defaults to the 16:9 program canvas. */
+    aspect: Float = 16f / 9f,
+    /** Optional ratio badge label, e.g. "9:16". Defaults to the 16:9 stage copy. */
+    ratioLabel: String? = null,
+    /**
+     * Draws a flat, neutral stage instead of the decorative studio gradient. Used
+     * by the Scenes/editor preview frames which supply their own charcoal surface.
+     */
+    flatStage: Boolean = false,
 ) {
+    val colors = Vanta.colors
+    val safeAspect = if (aspect.isFinite() && aspect > 0f) aspect else 16f / 9f
     BoxWithConstraints(
         modifier = modifier
-            .aspectRatio(16f / 9f)
+            .aspectRatio(safeAspect)
             .clip(RoundedCornerShape(14.dp))
-            .background(VantaBg)
-            .border(1.dp, VantaBorder, RoundedCornerShape(14.dp)),
+            .background(if (flatStage) colors.scenePreview else VantaBg)
+            .border(1.dp, colors.border, RoundedCornerShape(14.dp)),
     ) {
         val stageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val stageHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -114,25 +120,27 @@ fun StagePreview(
         val hasScreen = scene.sources.any { it.type == SourceType.SCREEN }
 
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.linearGradient(VantaGradients.screen))
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(VantaPurple.copy(alpha = 0.22f), Color.Transparent),
-                ),
-                radius = size.minDimension * 0.85f,
-                center = Offset(size.width * 0.78f, size.height * 0.18f),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(VantaCyan.copy(alpha = 0.10f), Color.Transparent),
-                ),
-                radius = size.minDimension * 0.7f,
-                center = Offset(size.width * 0.12f, size.height * 0.9f),
-            )
+            if (!flatStage) {
+                drawRect(Brush.linearGradient(VantaGradients.screen))
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(colors.accent.copy(alpha = 0.22f), Color.Transparent),
+                    ),
+                    radius = size.minDimension * 0.85f,
+                    center = Offset(size.width * 0.78f, size.height * 0.18f),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(colors.cyan.copy(alpha = 0.10f), Color.Transparent),
+                    ),
+                    radius = size.minDimension * 0.7f,
+                    center = Offset(size.width * 0.12f, size.height * 0.9f),
+                )
+            }
             if (hasScreen) {
                 val columns = 16
                 val rows = 9
-                val lineColor = Color.White.copy(alpha = 0.035f)
+                val lineColor = colors.textPrimary.copy(alpha = 0.05f)
                 for (i in 1 until columns) {
                     val x = size.width * i / columns
                     drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
@@ -153,20 +161,20 @@ fun StagePreview(
                 VantaIcon(
                     glyph = Glyph.SCREEN,
                     modifier = Modifier.size(if (compact) 20.dp else 30.dp),
-                    tint = VantaCyan.copy(alpha = 0.55f),
+                    tint = colors.cyan.copy(alpha = 0.55f),
                 )
                 if (!compact) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "SCREEN CAPTURE",
-                        color = VantaCyan.copy(alpha = 0.5f),
+                        color = colors.cyan.copy(alpha = 0.5f),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 2.sp,
                     )
                     Text(
                         text = "Your display is mirrored live during recording",
-                        color = VantaFaint,
+                        color = Color.White.copy(alpha = 0.55f),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                     )
@@ -204,14 +212,14 @@ fun StagePreview(
             ) {
                 Text(
                     text = "PROGRAM",
-                    color = VantaText.copy(alpha = 0.8f),
+                    color = colors.textPrimary.copy(alpha = 0.8f),
                     fontSize = 8.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.4.sp,
                 )
             }
         }
-        if (maxWidth > 420.dp) {
+        if (ratioLabel != null || maxWidth > 420.dp) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -221,8 +229,8 @@ fun StagePreview(
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = "16:9 • 720P STAGE",
-                    color = VantaMuted,
+                    text = ratioLabel ?: "16:9 • 720P STAGE",
+                    color = colors.textSecondary,
                     fontSize = 8.sp,
                     letterSpacing = 0.6.sp,
                 )
@@ -252,9 +260,15 @@ private fun BoxScope.LayerBox(
     onResize: (String, Boolean, Boolean, Float, Float) -> Unit,
 ) {
     val transform = source.transform
+    val colors = Vanta.colors
     val widthPx = (transform.width * stageWidthPx).coerceAtLeast(8f)
     val heightPx = (transform.height * stageHeightPx).coerceAtLeast(8f)
     val density = LocalDensity.current
+
+    /** True when the layer's bounding box extends outside the program canvas. */
+    val extendsOutsideStage =
+        transform.x < -0.01f || transform.y < -0.01f ||
+            transform.x + transform.width > 1.01f || transform.y + transform.height > 1.01f
 
     val gestureModifier = Modifier.pointerInput(source.id, interactive, source.locked) {
         awaitEachGesture {
@@ -314,7 +328,14 @@ private fun BoxScope.LayerBox(
             .clipToBounds()
             .then(
                 if (selected) {
-                    Modifier.border(1.5.dp, VantaCyan, RoundedCornerShape(3.dp))
+                    Modifier.border(1.5.dp, colors.cyan, RoundedCornerShape(3.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (extendsOutsideStage && selected) {
+                    Modifier.border(2.dp, colors.live, RoundedCornerShape(3.dp))
                 } else {
                     Modifier
                 },
@@ -400,6 +421,7 @@ private fun BoxScope.ResizeHandle(
     } else {
         14.dp
     }
+    val colors = Vanta.colors
     val yOffset = if (alignment == Alignment.TopStart || alignment == Alignment.TopEnd) {
         (-14).dp
     } else {
@@ -428,8 +450,8 @@ private fun BoxScope.ResizeHandle(
             modifier = Modifier
                 .size(13.dp)
                 .clip(CircleShape)
-                .background(VantaBg)
-                .border(2.dp, VantaCyan, CircleShape),
+                .background(colors.background)
+                .border(2.dp, colors.cyan, CircleShape),
         )
     }
 }
@@ -441,6 +463,7 @@ private fun SourceContent(
     stageHeightPx: Float,
 ) {
     val density = LocalDensity.current
+    val colors = Vanta.colors
     when (source.type) {
         SourceType.TEXT -> {
             val background = parseHexColor(
@@ -449,7 +472,7 @@ private fun SourceContent(
             )
             val textColor = parseHexColor(
                 source.property(SourceProps.TEXT_COLOR, "#FFFFFFFF"),
-                VantaText,
+                Color.White,
             )
             val fontSizeProp = source.property(SourceProps.FONT_SIZE, "64").toFloatOrNull() ?: 64f
             val fontSize = with(density) {
@@ -492,13 +515,13 @@ private fun SourceContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        parseHexColor(source.property(SourceProps.COLOR, "#FF7C3AED"), VantaPurple),
+                        parseHexColor(source.property(SourceProps.COLOR, "#FF7C3AED"), colors.accent),
                     ),
             )
         }
 
         SourceType.SHAPE -> {
-            val color = parseHexColor(source.property(SourceProps.COLOR, "#FF22D3EE"), VantaCyan)
+            val color = parseHexColor(source.property(SourceProps.COLOR, "#FF22D3EE"), colors.cyan)
             val ellipse = source.property(SourceProps.SHAPE, SourceProps.SHAPE_RECTANGLE) ==
                 SourceProps.SHAPE_ELLIPSE
             val radius = (source.property(SourceProps.CORNER_RADIUS, "0").toFloatOrNull() ?: 0f)
@@ -518,7 +541,7 @@ private fun SourceContent(
                         if (strokeProp > 0f) {
                             Modifier.border(
                                 width = with(density) { (strokeProp * stageHeightPx / 720f).toDp() },
-                                color = VantaText.copy(alpha = 0.8f),
+                                color = colors.textPrimary.copy(alpha = 0.8f),
                                 shape = shape,
                             )
                         } else {
@@ -552,19 +575,20 @@ private fun SourceContent(
 
 @Composable
 private fun PlaceholderLayer(glyph: Glyph, label: String) {
+    val colors = Vanta.colors
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(VantaPurple.copy(alpha = 0.12f))
-            .border(1.dp, VantaPurple.copy(alpha = 0.4f), RoundedCornerShape(6.dp)),
+            .background(colors.accent.copy(alpha = 0.20f))
+            .border(1.dp, colors.accentElectric.copy(alpha = 0.5f), RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            VantaIcon(glyph, Modifier.size(20.dp), VantaMuted)
+            VantaIcon(glyph, Modifier.size(20.dp), Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.height(4.dp))
             Text(
                 text = label,
-                color = VantaMuted,
+                color = Color.White.copy(alpha = 0.7f),
                 fontSize = 9.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 1,

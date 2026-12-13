@@ -1,6 +1,5 @@
 package com.vanta.live.streaming
 
-import com.vanta.live.audiofx.AudioProcessor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -43,9 +42,6 @@ data class StreamingConfig(
     val useTls: Boolean = false,
     /** Allow self-signed certificates (for testing only). */
     val allowSelfSigned: Boolean = false,
-    /** Optional real-time audio processor for effects (noise gate, compressor, EQ, etc.). */
-    @Transient
-    val audioProcessor: AudioProcessor? = null,
 ) {
     /** Returns a sanitized copy with clamped/validated values. */
     fun sanitized(): StreamingConfig = copy(

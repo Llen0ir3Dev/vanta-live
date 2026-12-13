@@ -67,6 +67,8 @@ enum class Glyph {
     ARROW_DOWN,
     MORE,
     SHARE,
+    UNDO,
+    REDO,
 }
 
 @Composable
@@ -764,6 +766,56 @@ fun VantaIcon(
                 drawCircle(tint, radius = s * 0.09f, center = p(0.28f, 0.5f), style = stroke)
                 drawLine(tint, p(0.36f, 0.46f), p(0.64f, 0.28f), strokeWidth = strokeWidth.toPx(), cap = StrokeCap.Round)
                 drawLine(tint, p(0.36f, 0.54f), p(0.64f, 0.72f), strokeWidth = strokeWidth.toPx(), cap = StrokeCap.Round)
+            }
+
+            Glyph.UNDO -> {
+                drawArc(
+                    color = tint,
+                    topLeft = p(0.25f, 0.25f),
+                    size = Size(s * 0.5f, s * 0.5f),
+                    startAngle = 130f,
+                    sweepAngle = 230f,
+                    style = stroke,
+                )
+                drawLine(
+                    color = tint,
+                    start = p(0.35f, 0.42f),
+                    end = p(0.5f, 0.55f),
+                    strokeWidth = strokeWidth.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = tint,
+                    start = p(0.5f, 0.55f),
+                    end = p(0.5f, 0.3f),
+                    strokeWidth = strokeWidth.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+
+            Glyph.REDO -> {
+                drawArc(
+                    color = tint,
+                    topLeft = p(0.25f, 0.25f),
+                    size = Size(s * 0.5f, s * 0.5f),
+                    startAngle = -50f,
+                    sweepAngle = 230f,
+                    style = stroke,
+                )
+                drawLine(
+                    color = tint,
+                    start = p(0.65f, 0.42f),
+                    end = p(0.5f, 0.55f),
+                    strokeWidth = strokeWidth.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = tint,
+                    start = p(0.5f, 0.55f),
+                    end = p(0.5f, 0.3f),
+                    strokeWidth = strokeWidth.toPx(),
+                    cap = StrokeCap.Round,
+                )
             }
         }
     }

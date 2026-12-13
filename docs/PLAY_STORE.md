@@ -119,25 +119,28 @@ Prepare before creating the production release:
 - Contact email and website/GitHub URL.
 - Privacy policy URL (see above).
 
-## 6. Data safety form (V1 answers)
+## 6. Data safety form (V2 answers)
 
-VANTA Live V1 processes data only on-device and has no `INTERNET` permission.
+V2 connects to Google Sign-In and the YouTube APIs. No data is sent to a
+developer-operated server; OAuth and YouTube requests go directly from the
+device to Google over HTTPS.
 
 | Question | Answer |
 | --- | --- |
-| Does your app collect or share any required user data types? | **No** |
-| Is all user data encrypted in transit? | Not applicable — no transmission |
-| Do you provide a way for users to request data deletion? | Yes — delete clips in Library, or uninstall the app |
-| Data collected: personal info | None |
-| Data collected: photos/videos | None transmitted; user-selected images and recordings stay on-device |
-| Data collected: audio | None transmitted; microphone audio is written to the local MP4 |
+| Does your app collect or share any required user data types? | **Yes** — account email and YouTube channel/broadcast data are processed to provide app functionality |
+| Is all user data encrypted in transit? | **Yes** — all Google/YouTube requests use HTTPS |
+| Do you provide a way for users to request data deletion? | Yes — sign out, revoke access at `myaccount.google.com/permissions`, or uninstall |
+| Data collected: personal info | Email address (Google account), used for authentication; stored on-device only |
+| Data collected: photos/videos | User-selected scene images stay on-device; stream video/audio is sent to YouTube when streaming is enabled |
+| Data collected: audio | Microphone audio sent to YouTube only while streaming with mic enabled |
 | Data collected: app activity / diagnostics | None |
-| Data shared with third parties | None |
+| Data shared with third parties | Google/YouTube (authentication, channel data, broadcast management) — for app functionality |
 | Advertising ID | Not used |
 | Crash logs | Not collected |
 
-If streaming or remote camera ships later, the form must be updated before that
-release.
+Declare Google/YouTube as a third-party service in the Data safety form and in
+the privacy policy. Re-check the form whenever a new API scope or data type is
+added.
 
 ## 7. Testing tracks
 
@@ -145,16 +148,16 @@ release.
 2. Install from the Play link on the target low-end device (Galaxy A17 4G,
    ARM64, 4 GB) and on at least one Android 14/15/16 device.
 3. Verify:
-   - fresh install, first-run scene creation;
-   - microphone permission grant/deny;
-   - notification permission grant/deny (Android 13+);
-   - screen-capture consent, recording, pause/resume, mute, stop;
-   - notification actions while the app is backgrounded;
-   - MediaStore file appears in gallery with correct duration;
-   - delete from Library removes the gallery file;
-   - rotation to landscape editor and back;
-   - process death during recording (file cleanup, no broken gallery entry);
-   - 30+ minute recording stability, thermals and free storage;
+   - fresh install, login screen, Google account picker, YouTube consent;
+   - cancellation and revoked-token paths show an honest error and retry;
+   - channel avatar, name and subscriber count match YouTube;
+   - dashboard shows the honest unavailable state for unattributable stats;
+   - "+ New Livestream" creates a real YouTube broadcast and shows RTMP details;
+   - broadcast can be ended and history refreshes;
+   - scene creation, editing, 16:9/9:16 preview and persistence across restart;
+   - bottom navigation by tap and horizontal swipe; Android back behaviour;
+   - System/Light/Dark theme persists across restart and applies everywhere;
+   - microphone and camera permission grant/deny paths;
    - accessibility: TalkBack labels, 48dp targets, large font scale.
 4. Promote to **Closed testing**, then **Production** with a staged rollout.
 
@@ -163,9 +166,11 @@ release.
 - [ ] CI green on `main` (`test`, `assembleDebug`, `bundleRelease`)
 - [ ] Version code increased
 - [ ] Signed AAB downloaded and inspected (`bundletool`/Play Console)
-- [ ] Manifest: targetSdk 36, no INTERNET, FGS types correct
-- [ ] Privacy policy URL live
-- [ ] Data safety form completed
+- [ ] Manifest: targetSdk 36, `INTERNET` declared, FGS types correct
+- [ ] OAuth client SHA-1 registered for the release key
+- [ ] YouTube Data API v3 + YouTube Analytics API enabled
+- [ ] Privacy policy URL live and updated for V2
+- [ ] Data safety form completed (see section 6)
 - [ ] Content rating completed
 - [ ] Store listing text and graphics uploaded
 - [ ] Internal testing passed on a physical device

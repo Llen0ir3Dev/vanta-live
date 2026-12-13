@@ -1,6 +1,13 @@
 package com.vanta.live.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,392 +15,487 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vanta.live.BuildConfig
-import com.vanta.live.model.AudioSource
-import com.vanta.live.model.VideoPreset
-import com.vanta.live.ui.components.ChoiceChip
+import com.vanta.live.auth.ChannelProfile
+import com.vanta.live.auth.StreamAspect
+import com.vanta.live.auth.StreamPrivacy
+import com.vanta.live.data.SettingsStore
 import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.InfoNote
-import com.vanta.live.ui.components.LabelValue
-import com.vanta.live.ui.components.ScreenHeader
-import com.vanta.live.ui.components.SectionLabel
-import com.vanta.live.ui.components.ToggleRow
-import com.vanta.live.ui.components.VantaButton
 import com.vanta.live.ui.components.VantaIcon
-import com.vanta.live.ui.components.VantaPanel
-import com.vanta.live.ui.components.VantaSlider
-import com.vanta.live.ui.components.VantaWordmark
-import com.vanta.live.ui.theme.VantaBg
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaFaint
-import com.vanta.live.ui.theme.VantaGradients
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
-import kotlin.math.roundToInt
+import com.vanta.live.ui.components.formatBytes
+import com.vanta.live.ui.theme.ThemeMode
+import com.vanta.live.ui.theme.Vanta
+import com.vanta.live.ui.theme.VantaDisplay
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private const val GITHUB_URL = "https://github.com/Llen0ir3Dev/vanta-live"
-
+/**
+ * Functional settings page for VANTA Live V2.
+ *
+ * Every control here writes through [SettingsStore]; permission and storage
+ * rows report real device state instead of pretending a switch exists.
+ */
 @Composable
 fun SettingsScreen(
-    vm: StudioViewModel,
+    settingsStore: SettingsStore,
+    profile: ChannelProfile?,
+    onSignOut: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val project by vm.project.collectAsStateWithLifecycle()
-    val settings = project.settings
-    val supported = remember(vm.supportedPresets) { vm.supportedPresets.toSet() }
-    val uriHandler = LocalUriHandler.current
-    val encoderName = remember(vm.encoderReport) {
-        vm.encoderReport.lineSequence()
-            .firstOrNull { it.startsWith("Video encoder") }
-            ?.substringAfter(": ")
-            ?: "Unknown encoder"
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Permission state is re-read after a launcher result and whenever the
+    // screen resumes, so changes made in system settings are reflected.
+    var permissionRefresh by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) permissionRefresh++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { permissionRefresh++ }
+
+    val micGranted = remember(permissionRefresh) {
+        isPermissionGranted(context, Manifest.permission.RECORD_AUDIO)
+    }
+    val cameraGranted = remember(permissionRefresh) {
+        isPermissionGranted(context, Manifest.permission.CAMERA)
+    }
+    val notificationsGranted = remember(permissionRefresh) {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            isPermissionGranted(context, Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 4.dp,
-            bottom = 28.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            ScreenHeader(
-                title = "Settings",
-                subtitle = "Capture, audio and performance",
-                horizontalPadding = 0.dp,
-            )
+    var storageRefresh by remember { mutableIntStateOf(0) }
+    val storage by produceState(initialValue = 0L to 0L, key1 = storageRefresh) {
+        value = withContext(Dispatchers.IO) {
+            directorySize(context.filesDir) to directorySize(context.cacheDir)
         }
+    }
+    val appBytes = storage.first
+    val cacheBytes = storage.second
 
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        item { SettingsHeader() }
+
+        // -------------------------------------------------------------------
+        // Account
+        // -------------------------------------------------------------------
         item {
-            SettingsSection(
-                title = "Video",
-                subtitle = "Only profiles this device's encoder advertises are enabled.",
-            ) {
-                LabelValue("Active profile", vm.effectivePreset.label)
-                LabelValue("Encoder", encoderName)
-                Spacer(Modifier.height(8.dp))
-                VideoPreset.values().toList().chunked(2).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        row.forEach { preset ->
-                            PresetTile(
-                                preset = preset,
-                                selected = preset == vm.effectivePreset,
-                                supported = preset in supported,
-                                modifier = Modifier.weight(1f),
-                                onClick = { vm.setPreset(preset) },
-                            )
-                        }
-                        if (row.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                InfoNote(
-                    text = "720p30 is the recommended default for 4 GB phones. Higher profiles are only offered when the hardware H.264 encoder reports support.",
+            SettingsSection(title = "Account") {
+                AccountRow(profile = profile)
+                SectionDivider()
+                SettingsButton(
+                    text = "Sign out",
+                    onClick = onSignOut,
+                    destructive = true,
+                    glyph = Glyph.UNLOCK,
+                    modifier = Modifier.padding(top = 12.dp),
                 )
             }
         }
 
+        // -------------------------------------------------------------------
+        // Appearance
+        // -------------------------------------------------------------------
         item {
-            SettingsSection(
-                title = "Audio",
-                subtitle = "Microphone and playback capture",
-            ) {
-                AudioSource.values().forEach { source ->
-                    AudioOptionRow(
-                        source = source,
-                        selected = source == settings.audioSource,
-                        onClick = { vm.setAudioSource(source) },
+            SettingsSection(title = "Appearance") {
+                SettingBlock(
+                    title = "Theme",
+                    description = "System follows the Android night setting. The choice applies app-wide.",
+                ) {
+                    OptionSelector(
+                        options = ThemeMode.entries.map { it to themeLabel(it) },
+                        selected = settings.themeMode,
+                        onSelect = settingsStore::setThemeMode,
                     )
-                    Spacer(Modifier.height(6.dp))
                 }
-                if (settings.audioSource != AudioSource.NONE) {
-                    Spacer(Modifier.height(4.dp))
-                    VantaSlider(
-                        label = "Input gain",
-                        value = settings.micGain,
-                        valueRange = 0f..2f,
-                        onValueChange = vm::setMicGain,
-                        valueLabel = "${(settings.micGain * 100).roundToInt()}%",
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    SectionLabel(text = "AAC bitrate")
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(96, 128, 192, 256).forEach { kbps ->
-                            Box(Modifier.weight(1f)) {
-                                ChoiceChip(
-                                    label = "$kbps",
-                                    selected = settings.audioBitrateKbps == kbps,
-                                    onClick = { vm.setAudioBitrate(kbps) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                InfoNote(
-                    text = if (settings.audioSource == AudioSource.INTERNAL) {
-                        "System audio uses Android playback capture. Apps must allow capture, so some games and DRM media will be silent. Microphone permission is still requested for the idle level meter."
-                    } else {
-                        "Microphone permission is requested the first time you record. The mixer meter is measured live from the microphone, never simulated."
+                SectionDivider()
+                SettingToggle(
+                    title = "Haptics",
+                    description = "Subtle vibration feedback for controls that support it.",
+                    checked = settings.hapticsEnabled,
+                    onCheckedChange = { enabled ->
+                        settingsStore.update { it.copy(hapticsEnabled = enabled) }
                     },
                 )
             }
         }
 
+        // -------------------------------------------------------------------
+        // Streaming
+        // -------------------------------------------------------------------
         item {
             SettingsSection(
-                title = "Recording",
-                subtitle = "File output and storage",
+                title = "Streaming",
+                subtitle = "Defaults used when a new YouTube broadcast is created.",
             ) {
-                LabelValue("Container", "MP4")
-                LabelValue("Video codec", "H.264 / AVC")
-                LabelValue(
-                    "Audio codec",
-                    if (settings.audioSource == AudioSource.NONE) "Disabled" else "AAC-LC",
+                SettingBlock(
+                    title = "Preferred aspect",
+                    description = "Choose the output shape for new streams.",
+                ) {
+                    OptionSelector(
+                        options = StreamAspect.entries.map { it to aspectLabel(it) },
+                        selected = settings.preferredAspect,
+                        onSelect = { aspect ->
+                            settingsStore.update { it.copy(preferredAspect = aspect) }
+                        },
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Default privacy",
+                    description = "Where new broadcasts are published by default.",
+                ) {
+                    OptionSelector(
+                        options = StreamPrivacy.entries.map { it to privacyLabel(it) },
+                        selected = settings.defaultPrivacy,
+                        onSelect = { privacy ->
+                            settingsStore.update { it.copy(defaultPrivacy = privacy) }
+                        },
+                    )
+                }
+                SectionDivider()
+                SettingToggle(
+                    title = "Low latency",
+                    description = "Prefer the lowest delay the network can sustain.",
+                    checked = settings.lowLatency,
+                    onCheckedChange = { enabled ->
+                        settingsStore.update { it.copy(lowLatency = enabled) }
+                    },
                 )
-                LabelValue("Video bitrate", "${settings.effectiveBitrateKbps()} kb/s")
-                LabelValue("Storage", "Movies/VANTA Live")
-                Spacer(Modifier.height(8.dp))
-                InfoNote(
-                    text = "Recordings are written into MediaStore, so they appear in your gallery and need no storage permission on Android 10+. Deleting a clip in the Library removes the gallery file too.",
+                SectionDivider()
+                SettingToggle(
+                    title = "Confirm before ending",
+                    description = "Ask for confirmation before a live broadcast is stopped.",
+                    checked = settings.confirmBeforeEnding,
+                    onCheckedChange = { enabled ->
+                        settingsStore.update { it.copy(confirmBeforeEnding = enabled) }
+                    },
                 )
             }
         }
 
+        // -------------------------------------------------------------------
+        // Video
+        // -------------------------------------------------------------------
         item {
-            SettingsSection(
-                title = "Performance",
-                subtitle = "Measured on this device; nothing is simulated.",
-            ) {
-                ToggleRow(
-                    title = "Low-power encoding",
-                    description = "VBR bitrate mode and lowest encoder priority. Helps thermals on long sessions.",
-                    checked = settings.lowPowerMode,
-                    onCheckedChange = vm::setLowPowerMode,
+            SettingsSection(title = "Video") {
+                SettingBlock(
+                    title = "Preferred height",
+                    description = "Target resolution for supported devices.",
+                ) {
+                    OptionSelector(
+                        options = videoHeightOptions.map { it to "${it}p" },
+                        selected = clampVideoHeight(settings.preferredVideoHeight),
+                        onSelect = { height ->
+                            settingsStore.update { it.copy(preferredVideoHeight = height) }
+                        },
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Preferred frame rate",
+                    description = "Target frame rate for supported devices.",
+                ) {
+                    OptionSelector(
+                        options = frameRateOptions.map { it to "$it fps" },
+                        selected = clampFrameRate(settings.preferredFrameRate),
+                        onSelect = { fps ->
+                            settingsStore.update { it.copy(preferredFrameRate = fps) }
+                        },
+                    )
+                }
+                SettingsNote(
+                    "These are targets, not guarantees. The capture pipeline falls back to a " +
+                        "lower profile when the device encoder does not advertise support.",
                 )
-                ToggleRow(
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Audio
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Audio") {
+                SettingBlock(
+                    title = "Preferred bitrate",
+                    description = "AAC bitrate for the microphone track.",
+                ) {
+                    OptionSelector(
+                        options = audioKbpsOptions.map { it to "$it kbps" },
+                        selected = clampAudioKbps(settings.preferredAudioKbps),
+                        onSelect = { kbps ->
+                            settingsStore.update { it.copy(preferredAudioKbps = kbps) }
+                        },
+                    )
+                }
+                SettingsNote(
+                    "Higher bitrates preserve more detail but use more CPU and upload bandwidth. " +
+                        "128 kbps is a balanced default for speech and gameplay.",
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Performance
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Performance") {
+                SettingToggle(
                     title = "Keep screen on",
-                    description = "Stops the display from sleeping while VANTA is in the foreground.",
+                    description = "Stop the display sleeping while VANTA is in the foreground.",
                     checked = settings.keepScreenOn,
-                    onCheckedChange = vm::setKeepScreenOn,
+                    onCheckedChange = { enabled ->
+                        settingsStore.update { it.copy(keepScreenOn = enabled) }
+                    },
                 )
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(VantaBg)
-                        .border(1.dp, VantaBorder, RoundedCornerShape(12.dp))
-                        .padding(10.dp),
-                ) {
-                    Text(
-                        text = vm.encoderReport,
-                        color = VantaMuted,
-                        fontSize = 9.sp,
-                        lineHeight = 14.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
+                SettingsNote(
+                    "Low-power tip: 720p at 30 fps with low latency switched off produces the " +
+                        "least heat. Long sessions are limited by the device encoder, not by the app.",
+                )
             }
         }
 
+        // -------------------------------------------------------------------
+        // Permissions
+        // -------------------------------------------------------------------
         item {
-            SettingsSection(
-                title = "Appearance",
-                subtitle = "The approved VANTA Live identity.",
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeTile(
-                        title = "Dark",
-                        subtitle = "VANTA signature",
-                        selected = true,
-                        enabled = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ThemeTile(
-                        title = "Light",
-                        subtitle = "Planned",
-                        selected = false,
-                        enabled = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                SectionLabel(text = "Accent")
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.horizontalGradient(VantaGradients.action))
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = "ELECTRIC PURPLE  →  CYAN",
-                        color = Color(0xFF10041C),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
+            SettingsSection(title = "Permissions") {
+                PermissionRow(
+                    glyph = Glyph.MIC,
+                    title = "Microphone",
+                    description = "Audio track and live input meter",
+                    granted = micGranted,
+                    onRequest = {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                    },
+                )
+                SectionDivider()
+                PermissionRow(
+                    glyph = Glyph.CAMERA,
+                    title = "Camera",
+                    description = "Camera scenes and overlays",
+                    granted = cameraGranted,
+                    onRequest = {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                    },
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    SectionDivider()
+                    PermissionRow(
+                        glyph = Glyph.SIGNAL,
+                        title = "Notifications",
+                        description = "Foreground recording controls",
+                        granted = notificationsGranted,
+                        onRequest = {
+                            permissionLauncher.launch(
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            )
+                        },
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(VantaPurple, Color(0xFFA855F7), VantaCyan, VantaSurfaceElevated).forEach { swatch ->
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(swatch)
-                                .border(1.dp, VantaBorder, CircleShape),
+                SettingsNote(
+                    "Android owns these permissions. If you denied one permanently, open " +
+                        "system settings to allow it again.",
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Storage
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Storage") {
+                SettingValueRow(label = "App data", value = formatBytes(appBytes))
+                SectionDivider()
+                SettingValueRow(label = "Cached images", value = formatBytes(cacheBytes))
+                SettingsNote(
+                    "Scenes, settings and imported images live in VANTA's private app storage. " +
+                        "Recordings are written to your gallery through MediaStore.",
+                )
+                SettingsButton(
+                    text = "Clear cached images",
+                    onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { clearDirectory(context.cacheDir) }
+                            storageRefresh++
+                        }
+                    },
+                    enabled = cacheBytes > 0L,
+                    glyph = Glyph.DELETE,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // About
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "About") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "VANTA Live",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Vanta.colors.textPrimary,
+                        )
+                        Text(
+                            text = "VANTA Live V2 • ${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Vanta.colors.textSecondary,
                         )
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "Locked in V1",
-                        color = VantaFaint,
-                        fontSize = 9.sp,
-                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                InfoNote(
-                    text = "Accent customization is planned for a later release. V1 keeps the approved purple and cyan identity so the brand stays consistent.",
+                SettingsNote(
+                    "VANTA Live is open source and licensed under the Apache License 2.0. " +
+                        "Roboto and Roboto Condensed are bundled under the SIL Open Font License 1.1.",
                 )
-            }
-        }
-
-        item {
-            SettingsSection(
-                title = "Privacy & legal",
-                subtitle = "Offline by design. Nothing leaves this device.",
-            ) {
-                LabelValue("Data collection", "None")
-                LabelValue("Network access", "Not requested")
-                LabelValue("Account", "Not required")
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VantaButton(
-                        text = "Privacy",
-                        onClick = onOpenPrivacy,
-                        primary = false,
-                        glyph = Glyph.LOCK,
-                    )
-                    VantaButton(
+                Row(
+                    modifier = Modifier.padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SettingsButton(
                         text = "Licenses",
                         onClick = onOpenLicenses,
-                        primary = false,
                         glyph = Glyph.LINK,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SettingsButton(
+                        text = "Privacy",
+                        onClick = onOpenPrivacy,
+                        glyph = Glyph.LOCK,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                InfoNote(
-                    text = "VANTA Live V1 has no analytics, no ads and no internet permission. " +
-                        "Recordings, scenes and settings stay on your phone.",
-                )
-            }
-        }
-
-        item {
-            SettingsSection(
-                title = "About",
-                subtitle = null,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    VantaWordmark(markSize = 40.dp, textSize = 23, showSlogan = true)
-                }
-                Spacer(Modifier.height(10.dp))
-                LabelValue("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                LabelValue("Platform", "Android ${Build.VERSION.RELEASE} • API ${Build.VERSION.SDK_INT}")
-                LabelValue("Licence", "Apache License 2.0")
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VantaButton(
-                        text = "GitHub",
-                        onClick = { runCatching { uriHandler.openUri(GITHUB_URL) } },
-                        primary = false,
-                        glyph = Glyph.LINK,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = GITHUB_URL,
-                    color = VantaFaint,
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = "Published privacy policy",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Vanta.colors.textTertiary,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
                 )
-                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Your stream. Your vision.",
-                    color = VantaCyan.copy(alpha = 0.8f),
-                    fontSize = 10.sp,
+                    text = PRIVACY_URL,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Vanta.colors.cyan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { openExternalUrl(context, PRIVACY_URL) }
+                        .padding(vertical = 12.dp),
                 )
                 Text(
                     text = "© 2026 VANTA Live",
-                    color = VantaFaint,
-                    fontSize = 9.sp,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Vanta.colors.textTertiary,
+                    modifier = Modifier.padding(top = 12.dp),
                 )
             }
         }
     }
 }
 
+// ---------------------------------------------------------------------------
+// Section scaffolding
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun SettingsHeader() {
+    val colors = Vanta.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+    ) {
+        Text(
+            text = "Settings",
+            style = VantaDisplay.title,
+            color = colors.textPrimary,
+        )
+        Text(
+            text = "Account, streaming and device preferences",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
+    }
+}
+
 @Composable
 private fun SettingsSection(
     title: String,
-    subtitle: String?,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    VantaPanel {
-        SectionLabel(text = title)
+    val colors = Vanta.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+    ) {
+        Text(
+            text = title.uppercase(Locale.US),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textTertiary,
+        )
         if (subtitle != null) {
-            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                color = VantaMuted,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -402,164 +504,459 @@ private fun SettingsSection(
 }
 
 @Composable
-private fun PresetTile(
-    preset: VideoPreset,
-    selected: Boolean,
-    supported: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+private fun SectionDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(Vanta.colors.border.copy(alpha = 0.6f)),
+    )
+}
+
+@Composable
+private fun SettingBlock(
+    title: String,
+    description: String,
+    content: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                when {
-                    selected -> VantaPurple.copy(alpha = 0.16f)
-                    supported -> VantaSurface
-                    else -> VantaSurface.copy(alpha = 0.45f)
-                },
-            )
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = when {
-                    selected -> VantaPurple
-                    supported -> VantaBorder
-                    else -> VantaBorder.copy(alpha = 0.55f)
-                },
-                shape = RoundedCornerShape(12.dp),
-            )
-            .clickable(enabled = supported, onClick = onClick)
-            .padding(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = preset.label,
-                color = if (supported) VantaText else VantaFaint,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected) {
-                VantaIcon(Glyph.CHECK, Modifier.size(14.dp), VantaCyan)
-            }
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        SettingLabel(title = title, description = description)
+        Spacer(Modifier.height(10.dp))
+        content()
+    }
+}
+
+@Composable
+private fun SettingLabel(title: String, description: String?) {
+    val colors = Vanta.colors
+    Column(Modifier.fillMaxWidth()) {
         Text(
-            text = if (supported) preset.description else "Not supported here",
-            color = if (supported) VantaMuted else VantaFaint,
-            fontSize = 8.sp,
-            maxLines = 2,
-            minLines = 2,
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.textPrimary,
+        )
+        if (description != null) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingToggle(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = Vanta.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            SettingLabel(title = title, description = description)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textTertiary,
+                uncheckedTrackColor = colors.surfaceElevated,
+            ),
         )
     }
 }
 
 @Composable
-private fun AudioOptionRow(
-    source: AudioSource,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun SettingValueRow(label: String, value: String) {
+    val colors = Vanta.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.textPrimary,
+        )
+    }
+}
+
+@Composable
+private fun SettingsNote(text: String) {
+    val colors = Vanta.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) VantaPurple.copy(alpha = 0.14f) else VantaSurface)
+            .background(colors.cyan.copy(alpha = 0.07f))
+            .border(1.dp, colors.cyan.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Box(
+            Modifier
+                .width(2.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(colors.cyan.copy(alpha = 0.8f)),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun <T> OptionSelector(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { (value, label) ->
+            SelectorChip(
+                label = label,
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectorChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Vanta.colors
+    Box(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) colors.accent.copy(alpha = 0.14f) else colors.surface)
             .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) VantaPurple else VantaBorder,
+                width = 1.dp,
+                color = if (selected) colors.accent.copy(alpha = 0.7f) else colors.border,
                 shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.accent else colors.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SettingsButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    glyph: Glyph? = null,
+) {
+    val colors = Vanta.colors
+    val shape = RoundedCornerShape(12.dp)
+    val contentColor = when {
+        !enabled -> colors.textTertiary
+        destructive -> colors.live
+        else -> colors.textPrimary
+    }
+    val borderColor = when {
+        destructive -> colors.live.copy(alpha = 0.45f)
+        else -> colors.border
+    }
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(shape)
+            .background(if (enabled) colors.surface else colors.surface.copy(alpha = 0.5f))
+            .border(1.dp, borderColor, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (glyph != null) {
+            VantaIcon(
+                glyph = glyph,
+                modifier = Modifier.size(16.dp),
+                tint = contentColor,
+                strokeWidth = 1.8.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun AccountRow(profile: ChannelProfile?) {
+    val colors = Vanta.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .border(2.dp, if (selected) VantaCyan else VantaBorder, CircleShape),
+                .background(colors.accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) {
+            Text(
+                text = channelInitials(profile?.title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.accent,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = profile?.title?.takeIf { it.isNotBlank() } ?: "Channel details unavailable",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+            )
+            val handle = displayHandle(profile?.handle)
+            Text(
+                text = handle.ifEmpty {
+                    if (profile != null) "YouTube channel" else "Waiting for the channel profile"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            Row(
+                modifier = Modifier.padding(top = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Box(
                     Modifier
-                        .size(8.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
-                        .background(VantaCyan),
+                        .background(if (profile != null) colors.success else colors.warning),
+                )
+                Text(
+                    text = if (profile != null) "Connected to YouTube" else "Channel not loaded",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (profile != null) colors.success else colors.warning,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    glyph: Glyph,
+    title: String,
+    description: String,
+    granted: Boolean,
+    onRequest: () -> Unit,
+) {
+    val colors = Vanta.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    if (granted) colors.success.copy(alpha = 0.13f) else colors.surface,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            VantaIcon(
+                glyph = glyph,
+                modifier = Modifier.size(18.dp),
+                tint = if (granted) colors.success else colors.textTertiary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(if (granted) colors.success else colors.textTertiary),
+                )
+                Text(
+                    text = "${permissionLabel(granted)} • $description",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (granted) colors.success else colors.textSecondary,
                 )
             }
         }
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = source.label,
-                color = VantaText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = source.description,
-                color = VantaMuted,
-                fontSize = 9.sp,
-            )
-        }
-        if (source == AudioSource.INTERNAL) {
-            Text(
-                text = "EXPERIMENTAL",
-                color = VantaFaint,
-                fontSize = 7.sp,
-                letterSpacing = 0.6.sp,
+        if (granted) {
+            PermissionStatusBadge()
+        } else {
+            SettingsButton(
+                text = "Grant",
+                onClick = onRequest,
             )
         }
     }
 }
 
 @Composable
-private fun ThemeTile(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                when {
-                    selected -> VantaPurple.copy(alpha = 0.16f)
-                    enabled -> VantaSurface
-                    else -> VantaSurface.copy(alpha = 0.45f)
-                },
-            )
-            .border(
-                1.dp,
-                if (selected) VantaPurple else VantaBorder,
-                RoundedCornerShape(12.dp),
-            )
-            .padding(10.dp),
+private fun PermissionStatusBadge() {
+    val colors = Vanta.colors
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(colors.success.copy(alpha = 0.12f))
+            .border(1.dp, colors.success.copy(alpha = 0.32f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (selected) VantaBg else VantaSurfaceElevated)
-                    .border(1.dp, if (selected) VantaCyan.copy(alpha = 0.6f) else VantaBorder, RoundedCornerShape(6.dp)),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = title,
-                color = if (enabled) VantaText else VantaFaint,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        Spacer(Modifier.height(4.dp))
         Text(
-            text = subtitle,
-            color = if (enabled) VantaMuted else VantaFaint,
-            fontSize = 8.sp,
+            text = "Granted",
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.success,
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pure helpers (kept Android-free so they can be unit tested)
+// ---------------------------------------------------------------------------
+
+internal val videoHeightOptions: List<Int> = listOf(720, 1080)
+internal val frameRateOptions: List<Int> = listOf(30, 60)
+internal val audioKbpsOptions: List<Int> = listOf(96, 128, 192)
+
+/** Returns the option closest to [value]; ties keep the earliest option. */
+internal fun nearestOption(value: Int, options: List<Int>): Int {
+    require(options.isNotEmpty()) { "options must not be empty" }
+    return options.minByOrNull { kotlin.math.abs(it - value) } ?: options.first()
+}
+
+internal fun clampVideoHeight(value: Int): Int = nearestOption(value, videoHeightOptions)
+
+internal fun clampFrameRate(value: Int): Int = nearestOption(value, frameRateOptions)
+
+internal fun clampAudioKbps(value: Int): Int = nearestOption(value, audioKbpsOptions)
+
+internal fun aspectLabel(aspect: StreamAspect): String = aspect.label
+
+internal fun privacyLabel(privacy: StreamPrivacy): String = when (privacy) {
+    StreamPrivacy.PUBLIC -> "Public"
+    StreamPrivacy.UNLISTED -> "Unlisted"
+    StreamPrivacy.PRIVATE -> "Private"
+}
+
+internal fun themeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.SYSTEM -> "System"
+    ThemeMode.LIGHT -> "Light"
+    ThemeMode.DARK -> "Dark"
+}
+
+internal fun channelInitials(name: String?): String {
+    val words = name
+        ?.trim()
+        ?.split(Regex("\\s+"))
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+    if (words.isEmpty()) return "V"
+    return words.take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+        .ifEmpty { "V" }
+}
+
+internal fun displayHandle(handle: String?): String {
+    val trimmed = handle?.trim().orEmpty()
+    if (trimmed.isEmpty()) return ""
+    return if (trimmed.startsWith("@")) trimmed else "@$trimmed"
+}
+
+internal fun permissionLabel(granted: Boolean): String = if (granted) "Granted" else "Not granted"
+
+/** Recursively sums file lengths; missing or unreadable roots count as zero. */
+internal fun directorySize(root: File): Long {
+    if (!root.exists()) return 0L
+    return runCatching {
+        root.walkTopDown()
+            .filter { it.isFile }
+            .sumOf { it.length() }
+
+    }.getOrDefault(0L)
+}
+
+/** Deletes the contents of a cache directory without removing the directory. */
+internal fun clearDirectory(root: File) {
+    root.listFiles()?.forEach { entry ->
+        runCatching { entry.deleteRecursively() }
+    }
+}
+
+private fun isPermissionGranted(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+private fun openExternalUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }

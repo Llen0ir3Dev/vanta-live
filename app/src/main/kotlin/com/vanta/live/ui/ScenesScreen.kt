@@ -1,12 +1,15 @@
 package com.vanta.live.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,135 +19,151 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vanta.live.auth.StreamAspect
 import com.vanta.live.model.Scene
-import com.vanta.live.model.SourceConfig
-import com.vanta.live.model.SourceType
-import com.vanta.live.ui.components.EmptyState
+import com.vanta.live.model.StudioProject
 import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.InfoNote
-import com.vanta.live.ui.components.MiniChip
-import com.vanta.live.ui.components.ScreenHeader
-import com.vanta.live.ui.components.SectionLabel
-import com.vanta.live.ui.components.SourceTypeBadge
-import com.vanta.live.ui.components.StatusPill
-import com.vanta.live.ui.components.VantaButton
 import com.vanta.live.ui.components.VantaIcon
-import com.vanta.live.ui.components.VantaIconButton
-import com.vanta.live.ui.components.VantaPanel
-import com.vanta.live.ui.components.VantaSlider
-import com.vanta.live.ui.components.percentString
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaFaint
-import com.vanta.live.ui.theme.VantaLive
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.scenes.SceneEditorBody
+import com.vanta.live.ui.scenes.SceneStage
+import com.vanta.live.ui.scenes.reorderScenes
+import com.vanta.live.ui.theme.Vanta
+import com.vanta.live.ui.theme.VantaDisplay
 import kotlin.math.roundToInt
 
+private val SceneRowHeight = 64.dp
+private val SceneRowGap = 8.dp
+
+/**
+ * Program scenes tab.
+ *
+ * The stage mirrors the currently live scene at the chosen broadcast aspect;
+ * one scene is live at a time, and each row below the stage activates a scene.
+ * All mutations go through [StudioViewModel] so the existing project store keeps
+ * everything persistent.
+ */
 @Composable
 fun ScenesScreen(
     vm: StudioViewModel,
-    onEditScene: () -> Unit,
+    aspect: StreamAspect,
+    onAspectChange: (StreamAspect) -> Unit,
+    onEditScene: (sceneId: String) -> Unit,
     onSelectSource: (String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val project by vm.project.collectAsStateWithLifecycle()
+    val colors = Vanta.colors
+
     var showNewScene by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Scene?>(null) }
-    var deleteTarget by remember { mutableStateOf<Scene?>(null) }
     var duplicateTarget by remember { mutableStateOf<Scene?>(null) }
+    var deleteTarget by remember { mutableStateOf<Scene?>(null) }
+    var showFullPreview by remember { mutableStateOf(false) }
+
+    val active = project.activeScene
+
+    fun openEditor(scene: Scene) {
+        vm.setActiveScene(scene.id)
+        onSelectSource(scene.sources.firstOrNull { !it.type.isCanvas }?.id)
+        onEditScene(scene.id)
+    }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            ScreenHeader(
-                title = "Scenes",
-                subtitle = "${project.scenes.size} scenes • tap to switch",
-                trailing = {
-                    VantaButton(
-                        text = "New",
-                        onClick = { showNewScene = true },
-                        glyph = Glyph.ADD,
-                    )
-                },
+            ScenesHeader(
+                activeName = active?.name,
+                sceneCount = project.scenes.size,
+                onPreview = { if (active != null) showFullPreview = true },
+                onAddScene = { showNewScene = true },
             )
         }
         item {
-            Row(Modifier.padding(horizontal = 16.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Program scenes",
-                        color = VantaText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Each scene owns its own layer stack and transforms.",
-                        color = VantaMuted,
-                        fontSize = 10.sp,
+            if (active != null) {
+                SceneStage(
+                    scene = active,
+                    aspect = aspect,
+                    maxHeight = 320.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    PreviewEditButton(
+                        onClick = { openEditor(active) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp),
                     )
                 }
-                MiniChip(text = "Synced", color = VantaCyan)
+            } else {
+                NoScenePreview()
             }
-        }
-        items(project.scenes, key = { it.id }) { scene ->
-            SceneCard(
-                scene = scene,
-                active = scene.id == project.activeSceneId,
-                canDelete = project.scenes.size > 1,
-                onActivate = { vm.setActiveScene(scene.id) },
-                onEdit = {
-                    vm.setActiveScene(scene.id)
-                    onSelectSource(scene.sources.firstOrNull { !it.type.isCanvas }?.id)
-                    onEditScene()
-                },
-                onRename = { renameTarget = scene },
-                onDuplicate = { duplicateTarget = scene },
-                onDelete = { deleteTarget = scene },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
         }
         item {
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                EmptyState(
-                    glyph = Glyph.SCENES,
-                    title = "Need another angle?",
-                    body = "Create unlimited scenes. Only one scene is live at a time in V1.",
-                    action = {
-                        VantaButton(
-                            text = "Add scene",
-                            onClick = { showNewScene = true },
-                            glyph = Glyph.ADD,
-                        )
-                    },
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RatioPill(
+                    aspect = StreamAspect.LANDSCAPE,
+                    selected = aspect == StreamAspect.LANDSCAPE,
+                    onClick = { onAspectChange(StreamAspect.LANDSCAPE) },
+                )
+                Spacer(Modifier.width(10.dp))
+                RatioPill(
+                    aspect = StreamAspect.PORTRAIT,
+                    selected = aspect == StreamAspect.PORTRAIT,
+                    onClick = { onAspectChange(StreamAspect.PORTRAIT) },
                 )
             }
+        }
+        item {
+            SceneListPanel(
+                project = project,
+                onSelect = vm::setActiveScene,
+                onEdit = ::openEditor,
+                onRename = { renameTarget = it },
+                onDuplicate = { duplicateTarget = it },
+                onDelete = { deleteTarget = it },
+                onAddScene = { showNewScene = true },
+                onMove = { from, to -> vm.reorderScenes(from, to) },
+            )
         }
     }
 
@@ -194,498 +213,625 @@ fun ScenesScreen(
             onDismiss = { deleteTarget = null },
         )
     }
+
+    if (showFullPreview && active != null) {
+        FullScenePreview(
+            scene = active,
+            aspect = aspect,
+            onClose = { showFullPreview = false },
+            onEdit = {
+                showFullPreview = false
+                openEditor(active)
+            },
+        )
+    }
 }
 
 @Composable
-private fun SceneCard(
+private fun ScenesHeader(
+    activeName: String?,
+    sceneCount: Int,
+    onPreview: () -> Unit,
+    onAddScene: () -> Unit,
+) {
+    val colors = Vanta.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (activeName != null) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(colors.surface)
+                    .border(1.dp, colors.borderStrong, CircleShape)
+                    .clickable(onClick = onPreview),
+                contentAlignment = Alignment.Center,
+            ) {
+                VantaIcon(Glyph.FULLSCREEN, Modifier.size(20.dp), colors.textPrimary)
+            }
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "SCENES",
+                style = VantaDisplay.section,
+                color = colors.textTertiary,
+            )
+            Text(
+                text = activeName ?: "My Scene",
+                style = VantaDisplay.title,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (sceneCount == 1) "1 scene" else "$sceneCount scenes",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        ScenePillButton(
+            text = "New scene",
+            glyph = Glyph.ADD,
+            onClick = onAddScene,
+            primary = true,
+        )
+    }
+}
+
+@Composable
+private fun PreviewEditButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        VantaIcon(Glyph.EDIT, Modifier.size(14.dp), Color.White)
+        Text(
+            text = "EDIT",
+            color = Color.White,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            letterSpacing = 1.2.sp,
+        )
+    }
+}
+
+@Composable
+private fun RatioPill(
+    aspect: StreamAspect,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = Vanta.colors
+    val background = when {
+        selected && colors.dark -> colors.backgroundSecondary
+        selected -> colors.surfaceStrong
+        else -> colors.surface
+    }
+    val borderColor = if (selected) colors.borderStrong else colors.border
+    Box(
+        modifier = Modifier
+            .width(96.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(background)
+            .border(if (selected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = aspect.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.textPrimary else colors.textSecondary,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun NoScenePreview() {
+    val colors = Vanta.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.scenePreview)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "No scene selected",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.7f),
+        )
+    }
+}
+
+@Composable
+private fun SceneListPanel(
+    project: StudioProject,
+    onSelect: (String) -> Unit,
+    onEdit: (Scene) -> Unit,
+    onRename: (Scene) -> Unit,
+    onDuplicate: (Scene) -> Unit,
+    onDelete: (Scene) -> Unit,
+    onAddScene: () -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    val colors = Vanta.colors
+    val scenes = project.scenes
+    val density = LocalDensity.current
+    val rowStepPx = with(density) { (SceneRowHeight + SceneRowGap).toPx() }
+
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragFromIndex by remember { mutableIntStateOf(-1) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "SCENES",
+                style = VantaDisplay.section,
+                color = colors.textTertiary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (scenes.size == 1) "1" else "${scenes.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textTertiary,
+            )
+            Spacer(Modifier.width(8.dp))
+            SceneIconButton(
+                glyph = Glyph.ADD,
+                contentDescription = "Add scene",
+                onClick = onAddScene,
+                tint = colors.textPrimary,
+                size = 34.dp,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+
+        if (scenes.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                VantaIcon(Glyph.SCENES, Modifier.size(26.dp), colors.textTertiary)
+                Text(
+                    text = "No scenes yet",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = "Create a scene to start building your program.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                ScenePillButton(text = "Add scene", glyph = Glyph.ADD, onClick = onAddScene)
+            }
+            return@Column
+        }
+
+        scenes.forEachIndexed { index, scene ->
+            key(scene.id) {
+                val dragging = draggingId == scene.id
+                SceneRow(
+                    scene = scene,
+                    selected = scene.id == project.activeSceneId,
+                    canDelete = scenes.size > 1,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < scenes.lastIndex,
+                    dragging = dragging,
+                    onClick = { onSelect(scene.id) },
+                    onEdit = { onEdit(scene) },
+                    onRename = { onRename(scene) },
+                    onDuplicate = { onDuplicate(scene) },
+                    onDelete = { onDelete(scene) },
+                    onMoveUp = {
+                        if (index > 0) onMove(index, index - 1)
+                    },
+                    onMoveDown = {
+                        if (index < scenes.lastIndex) onMove(index, index + 1)
+                    },
+                    dragModifier = Modifier.pointerInput(scene.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                draggingId = scene.id
+                                dragFromIndex = index
+                                dragOffset = 0f
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragOffset += dragAmount.y
+                            },
+                            onDragEnd = {
+                                val steps = (dragOffset / rowStepPx).roundToInt()
+                                val target = (dragFromIndex + steps)
+                                    .coerceIn(0, scenes.lastIndex)
+                                if (target != dragFromIndex) onMove(dragFromIndex, target)
+                                draggingId = null
+                                dragFromIndex = -1
+                                dragOffset = 0f
+                            },
+                            onDragCancel = {
+                                draggingId = null
+                                dragFromIndex = -1
+                                dragOffset = 0f
+                            },
+                        )
+                    },
+                    modifier = Modifier
+                        .graphicsLayer {
+                            translationY = if (dragging) dragOffset else 0f
+                        }
+                        .zIndex(if (dragging) 1f else 0f),
+                )
+            }
+            if (index != scenes.lastIndex) {
+                Spacer(Modifier.height(SceneRowGap))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SceneRow(
     scene: Scene,
-    active: Boolean,
+    selected: Boolean,
     canDelete: Boolean,
-    onActivate: () -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    dragging: Boolean,
+    onClick: () -> Unit,
     onEdit: () -> Unit,
     onRename: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    dragModifier: Modifier,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Vanta.colors
+    var menuOpen by remember(scene.id) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    val background = when {
+        selected && colors.dark -> colors.background
+        selected -> colors.accent.copy(alpha = 0.16f)
+        else -> colors.surfaceElevated
+    }
+    val borderColor = when {
+        selected && colors.dark -> colors.borderStrong
+        selected -> colors.accent.copy(alpha = 0.55f)
+        dragging -> colors.borderStrong
+        else -> colors.border
+    }
+    val layerCount = scene.sources.count { !it.type.isCanvas }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (active) VantaPurple.copy(alpha = 0.12f) else VantaSurface)
-            .border(
-                width = if (active) 1.5.dp else 1.dp,
-                color = if (active) VantaPurple else VantaBorder,
-                shape = RoundedCornerShape(16.dp),
-            )
-            .clickable(onClick = onActivate)
-            .padding(10.dp),
+            .height(SceneRowHeight)
+            .clip(shape)
+            .background(background)
+            .border(if (selected || dragging) 1.5.dp else 1.dp, borderColor, shape)
+            .clickable(onClick = onClick)
+            .padding(start = 13.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StagePreview(
-            scene = scene,
-            modifier = Modifier.width(136.dp),
-        )
-        Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = scene.name,
-                    color = VantaText,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (active) {
-                    Spacer(Modifier.width(6.dp))
-                    StatusPill(text = "Active", color = VantaCyan)
-                }
-            }
-            Text(
-                text = "${scene.sources.count { !it.type.isCanvas }} layers • ${scene.sources.count { it.type == SourceType.TEXT }} text",
-                color = VantaMuted,
-                fontSize = 9.sp,
-                maxLines = 1,
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(colors.accentElectric),
             )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                VantaIconButton(
-                    glyph = Glyph.EDIT,
-                    contentDescription = "Edit ${scene.name}",
-                    onClick = onEdit,
-                    size = 30.dp,
-                    tint = VantaCyan,
-                )
-                VantaIconButton(
-                    glyph = Glyph.TEXT,
-                    contentDescription = "Rename ${scene.name}",
-                    onClick = onRename,
-                    size = 30.dp,
-                )
-                VantaIconButton(
-                    glyph = Glyph.LAYERS,
-                    contentDescription = "Duplicate ${scene.name}",
-                    onClick = onDuplicate,
-                    size = 30.dp,
-                )
-                VantaIconButton(
-                    glyph = Glyph.DELETE,
-                    contentDescription = "Delete ${scene.name}",
-                    onClick = onDelete,
-                    size = 30.dp,
-                    enabled = canDelete,
-                    tint = VantaLive,
-                )
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = scene.name,
+                style = VantaDisplay.sceneName,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (selected) {
+                    "Active · " + layerSummary(layerCount)
+                } else {
+                    layerSummary(layerCount)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) colors.textSecondary else colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = dragModifier
+                .size(38.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            DragHandleLines(
+                tint = if (dragging) colors.accentElectric else colors.textTertiary,
+            )
+        }
+        Box {
+            SceneIconButton(
+                glyph = Glyph.MORE,
+                contentDescription = "Scene actions",
+                onClick = { menuOpen = true },
+                tint = colors.textSecondary,
+                size = 34.dp,
+            )
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+            DropdownMenuItem(
+                text = { Text("Open editor", color = colors.textPrimary) },
+                leadingIcon = {
+                    VantaIcon(Glyph.EDIT, Modifier.size(18.dp), colors.cyan)
+                },
+                onClick = {
+                    menuOpen = false
+                    onEdit()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Rename", color = colors.textPrimary) },
+                leadingIcon = {
+                    VantaIcon(Glyph.TEXT, Modifier.size(18.dp), colors.textSecondary)
+                },
+                onClick = {
+                    menuOpen = false
+                    onRename()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Duplicate", color = colors.textPrimary) },
+                leadingIcon = {
+                    VantaIcon(Glyph.LAYERS, Modifier.size(18.dp), colors.textSecondary)
+                },
+                onClick = {
+                    menuOpen = false
+                    onDuplicate()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Move up", color = colors.textPrimary) },
+                leadingIcon = {
+                    VantaIcon(Glyph.ARROW_UP, Modifier.size(18.dp), colors.textSecondary)
+                },
+                enabled = canMoveUp,
+                onClick = {
+                    menuOpen = false
+                    onMoveUp()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Move down", color = colors.textPrimary) },
+                leadingIcon = {
+                    VantaIcon(Glyph.ARROW_DOWN, Modifier.size(18.dp), colors.textSecondary)
+                },
+                enabled = canMoveDown,
+                onClick = {
+                    menuOpen = false
+                    onMoveDown()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Delete", color = colors.live) },
+                leadingIcon = {
+                    VantaIcon(Glyph.DELETE, Modifier.size(18.dp), colors.live)
+                },
+                enabled = canDelete,
+                onClick = {
+                    menuOpen = false
+                    onDelete()
+                },
+            )
             }
         }
     }
 }
 
+private fun layerSummary(layerCount: Int): String =
+    if (layerCount == 1) "1 layer" else "$layerCount layers"
+
+@Composable
+private fun DragHandleLines(tint: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        repeat(3) { index ->
+            val y = size.height * (0.28f + index * 0.22f)
+            drawLine(
+                color = tint,
+                start = Offset(size.width * 0.16f, y),
+                end = Offset(size.width * 0.84f, y),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SceneIconButton(
+    glyph: Glyph,
+    contentDescription: String,
+    onClick: () -> Unit,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 36.dp,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        VantaIcon(
+            glyph = glyph,
+            modifier = Modifier.size(size * 0.5f),
+            tint = if (enabled) tint else tint.copy(alpha = 0.35f),
+        )
+    }
+}
+
+@Composable
+private fun ScenePillButton(
+    text: String,
+    glyph: Glyph? = null,
+    onClick: () -> Unit,
+    primary: Boolean = false,
+) {
+    val colors = Vanta.colors
+    val background = if (primary) colors.accent else colors.surfaceElevated
+    val content = if (primary) colors.onAccent else colors.textPrimary
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(background)
+            .border(
+                1.dp,
+                if (primary) colors.accentElectric.copy(alpha = 0.6f) else colors.border,
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (glyph != null) {
+            VantaIcon(glyph, Modifier.size(15.dp), content)
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun FullScenePreview(
+    scene: Scene,
+    aspect: StreamAspect,
+    onClose: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val colors = Vanta.colors
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "SCENE PREVIEW",
+                            style = VantaDisplay.section,
+                            color = colors.textTertiary,
+                        )
+                        Text(
+                            text = scene.name,
+                            style = VantaDisplay.title,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    SceneIconButton(
+                        glyph = Glyph.CLOSE,
+                        contentDescription = "Close preview",
+                        onClick = onClose,
+                        tint = colors.textPrimary,
+                        size = 44.dp,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val cap = (maxHeight - 24.dp).coerceAtLeast(160.dp)
+                    SceneStage(
+                        scene = scene,
+                        aspect = aspect,
+                        maxHeight = cap,
+                    ) {
+                        PreviewEditButton(
+                            onClick = onEdit,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 14.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Scene editor entry point. The implementation lives in
+ * [com.vanta.live.ui.scenes.SceneEditorBody] so the Scenes tab and editor share
+ * the same preview/design primitives.
+ */
 @Composable
 fun SceneEditorScreen(
     vm: StudioViewModel,
+    aspect: StreamAspect,
+    onAspectChange: (StreamAspect) -> Unit,
     selectedSourceId: String?,
     onSelectSource: (String?) -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val project by vm.project.collectAsStateWithLifecycle()
-    val scene = project.activeScene
-    var showProperties by remember { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<SourceConfig?>(null) }
-    var imageTargetId by remember { mutableStateOf<String?>(null) }
-    val pickImage = rememberImagePicker { path ->
-        val target = imageTargetId
-        if (target != null) {
-            vm.setSourceImage(target, path)
-        } else {
-            vm.addImageSource(path, asOverlay = false)
-        }
-        imageTargetId = null
-    }
-
-    val overlays = scene?.sources?.filterNot { it.type.isCanvas }.orEmpty()
-    val effectiveSelectedId = selectedSourceId ?: overlays.firstOrNull()?.id
-    val selected = overlays.firstOrNull { it.id == effectiveSelectedId }
-    var showAddSheet by remember { mutableStateOf(false) }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            VantaIconButton(
-                glyph = Glyph.CHEVRON_RIGHT,
-                contentDescription = "Back",
-                onClick = onBack,
-                modifier = Modifier.rotate(180f),
-            )
-            Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                Text(
-                    text = "Scene editor",
-                    color = VantaText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = scene?.name ?: "No scene",
-                    color = VantaMuted,
-                    fontSize = 10.sp,
-                )
-            }
-            if (selected != null) {
-                MiniChip(text = selected.name, color = VantaCyan)
-                Spacer(Modifier.width(6.dp))
-            }
-            VantaIconButton(
-                glyph = Glyph.ADD,
-                contentDescription = "Add source",
-                onClick = { showAddSheet = true },
-                tint = VantaCyan,
-            )
-        }
-
-        if (scene == null) {
-            EmptyState(
-                glyph = Glyph.SCENES,
-                title = "No scene selected",
-                body = "Choose a scene from the Scenes tab.",
-                action = { VantaButton(text = "Back", onClick = onBack, primary = false) },
-            )
-            return@Column
-        }
-
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth > maxHeight && maxWidth > 620.dp
-            if (wide) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1.4f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        EditorStage(
-                            scene = scene,
-                            selectedSourceId = effectiveSelectedId,
-                            onSelect = onSelectSource,
-                            vm = vm,
-                            onProperties = { showProperties = true },
-                        )
-                        LayerStrip(
-                            scene = scene,
-                            selectedSourceId = effectiveSelectedId,
-                            onSelect = onSelectSource,
-                            onVisible = vm::setSourceVisible,
-                            onLock = vm::setSourceLocked,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        EditorTransformPanel(
-                            source = selected,
-                            onUpdate = { update -> selected?.let { vm.updateSource(it.id, update) } },
-                            onReset = { selected?.let { vm.resetTransform(it.id) } },
-                            onProperties = { showProperties = true },
-                            onDuplicate = {
-                                selected?.let {
-                                    vm.duplicateSource(it.id)
-                                    onSelectSource(null)
-                                }
-                            },
-                            onDelete = { deleteTarget = selected },
-                        )
-                        InfoNote(
-                            text = "Drag layers to move. Pinch to scale and rotate, or drag a corner handle to resize.",
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    EditorStage(
-                        scene = scene,
-                        selectedSourceId = effectiveSelectedId,
-                        onSelect = onSelectSource,
-                        vm = vm,
-                        onProperties = { showProperties = true },
-                    )
-                    LayerStrip(
-                        scene = scene,
-                        selectedSourceId = effectiveSelectedId,
-                        onSelect = onSelectSource,
-                        onVisible = vm::setSourceVisible,
-                        onLock = vm::setSourceLocked,
-                    )
-                    EditorTransformPanel(
-                        source = selected,
-                        onUpdate = { update -> selected?.let { vm.updateSource(it.id, update) } },
-                        onReset = { selected?.let { vm.resetTransform(it.id) } },
-                        onProperties = { showProperties = true },
-                        onDuplicate = {
-                            selected?.let {
-                                vm.duplicateSource(it.id)
-                                onSelectSource(null)
-                            }
-                        },
-                        onDelete = { deleteTarget = selected },
-                    )
-                    InfoNote(
-                        text = "Drag layers to move. Pinch to scale and rotate, or drag a corner handle to resize.",
-                    )
-                    Spacer(Modifier.height(18.dp))
-                }
-            }
-        }
-    }
-
-    if (showAddSheet) {
-        AddSourceSheet(
-            onDismiss = { showAddSheet = false },
-            onAdd = { type ->
-                vm.addSource(type)
-                showAddSheet = false
-            },
-            onAddImage = {
-                showAddSheet = false
-                imageTargetId = null
-                pickImage()
-            },
-        )
-    }
-
-    if (showProperties && selected != null) {
-        SourceEditorSheet(
-            source = selected,
-            onUpdate = { update -> vm.updateSource(selected.id, update) },
-            onPickImage = {
-                imageTargetId = selected.id
-                pickImage()
-            },
-            onDuplicate = {
-                vm.duplicateSource(selected.id)
-                showProperties = false
-                onSelectSource(null)
-            },
-            onDelete = {
-                showProperties = false
-                deleteTarget = selected
-            },
-            onDismiss = { showProperties = false },
-        )
-    }
-
-    deleteTarget?.let { target ->
-        ConfirmDialog(
-            title = "Delete ${target.name}?",
-            message = "The layer is removed from this scene.",
-            onConfirm = {
-                vm.removeSource(target.id)
-                deleteTarget = null
-                onSelectSource(null)
-            },
-            onDismiss = { deleteTarget = null },
-        )
-    }
-}
-
-@Composable
-private fun EditorStage(
-    scene: Scene,
-    selectedSourceId: String?,
-    onSelect: (String?) -> Unit,
-    vm: StudioViewModel,
-    onProperties: () -> Unit,
-) {
-    VantaPanel(contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
-        StagePreview(
-            scene = scene,
-            modifier = Modifier.fillMaxWidth(),
-            selectedSourceId = selectedSourceId,
-            interactive = true,
-            showHandles = true,
-            onSelect = onSelect,
-            onTransform = vm::applyPreviewGesture,
-            onResize = vm::resizeSource,
-            chrome = true,
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Select a layer, then drag inside the stage.",
-                color = VantaFaint,
-                fontSize = 9.sp,
-                modifier = Modifier.weight(1f),
-            )
-            VantaButton(
-                text = "Properties",
-                onClick = onProperties,
-                primary = false,
-                glyph = Glyph.EDIT,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LayerStrip(
-    scene: Scene,
-    selectedSourceId: String?,
-    onSelect: (String?) -> Unit,
-    onVisible: (String, Boolean) -> Unit,
-    onLock: (String, Boolean) -> Unit,
-) {
-    val display = scene.sources.filterNot { it.type.isCanvas }.reversed()
-    if (display.isEmpty()) {
-        InfoNote(text = "This scene has no overlay layers. Add one with the + button above.")
-        return
-    }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(display, key = { it.id }) { source ->
-            val selected = source.id == selectedSourceId
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) VantaPurple.copy(alpha = 0.2f) else VantaSurfaceElevated)
-                    .border(
-                        1.dp,
-                        if (selected) VantaPurple else VantaBorder,
-                        RoundedCornerShape(12.dp),
-                    )
-                    .clickable { onSelect(source.id) }
-                    .padding(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SourceTypeBadge(source.type)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = source.name,
-                    color = VantaText,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(72.dp),
-                )
-                VantaIconButton(
-                    glyph = if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
-                    contentDescription = "Toggle visibility",
-                    onClick = { onVisible(source.id, !source.visible) },
-                    size = 26.dp,
-                    active = source.visible,
-                )
-                VantaIconButton(
-                    glyph = if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
-                    contentDescription = "Toggle lock",
-                    onClick = { onLock(source.id, !source.locked) },
-                    size = 26.dp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EditorTransformPanel(
-    source: SourceConfig?,
-    onUpdate: ((SourceConfig) -> SourceConfig) -> Unit,
-    onReset: () -> Unit,
-    onProperties: () -> Unit,
-    onDuplicate: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    VantaPanel {
-        SectionLabel(
-            text = "Transform",
-            trailing = { MiniChip(text = source?.name ?: "No layer", color = VantaMuted) },
-        )
-        if (source == null) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Tap a layer or add one to start editing.",
-                color = VantaMuted,
-                fontSize = 11.sp,
-            )
-            return@VantaPanel
-        }
-        if (source.locked) {
-            Spacer(Modifier.height(6.dp))
-            InfoNote(text = "This layer is locked. Unlock it to change its transform.")
-        }
-        val t = source.transform
-        TransformSliderRow("X", t.x, -0.5f..1.5f, percentString(t.x)) { value ->
-            onUpdate { it.copy(transform = it.transform.copy(x = value).sanitized()) }
-        }
-        TransformSliderRow("Y", t.y, -0.5f..1.5f, percentString(t.y)) { value ->
-            onUpdate { it.copy(transform = it.transform.copy(y = value).sanitized()) }
-        }
-        TransformSliderRow("Width", t.width, 0.05f..1.5f, percentString(t.width)) { value ->
-            onUpdate { it.copy(transform = it.transform.copy(width = value).sanitized()) }
-        }
-        TransformSliderRow("Height", t.height, 0.05f..1.5f, percentString(t.height)) { value ->
-            onUpdate { it.copy(transform = it.transform.copy(height = value).sanitized()) }
-        }
-        TransformSliderRow("Rotation", t.rotationDeg, 0f..360f, "${t.rotationDeg.roundToInt()}°") { value ->
-            onUpdate { it.copy(transform = it.transform.copy(rotationDeg = value).sanitized()) }
-        }
-        TransformSliderRow("Opacity", t.opacity, 0f..1f, percentString(t.opacity)) { value ->
-            onUpdate { it.copy(transform = it.transform.copy(opacity = value).sanitized()) }
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VantaButton(text = "Reset", onClick = onReset, primary = false)
-            VantaButton(text = "Properties", onClick = onProperties, primary = false, glyph = Glyph.EDIT)
-            VantaButton(text = "Duplicate", onClick = onDuplicate, primary = false, glyph = Glyph.LAYERS)
-        }
-        Spacer(Modifier.height(4.dp))
-        Row {
-            VantaIconButton(
-                glyph = Glyph.DELETE,
-                contentDescription = "Delete layer",
-                onClick = onDelete,
-                tint = VantaLive,
-            )
-            Text(
-                text = "Delete this layer",
-                color = VantaMuted,
-                fontSize = 10.sp,
-                modifier = Modifier.padding(start = 2.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransformSliderRow(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    valueLabel: String,
-    onChange: (Float) -> Unit,
-) {
-    VantaSlider(
-        label = label,
-        value = value.coerceIn(range.start, range.endInclusive),
-        valueRange = range,
-        onValueChange = onChange,
-        valueLabel = valueLabel,
+    SceneEditorBody(
+        vm = vm,
+        aspect = aspect,
+        onAspectChange = onAspectChange,
+        selectedSourceId = selectedSourceId,
+        onSelectSource = onSelectSource,
+        onBack = onBack,
+        modifier = modifier,
     )
 }

@@ -1,49 +1,29 @@
 package com.vanta.live.ui
 
-import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
-import android.os.Build
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,464 +33,306 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vanta.live.capture.RecordingService
-import com.vanta.live.model.AudioSource
-import com.vanta.live.recording.RecordingPhase
-import com.vanta.live.recording.RecordingState
-import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.VantaIcon
+import com.vanta.live.VantaApplication
+import com.vanta.live.auth.ApiResult
+import com.vanta.live.auth.AuthState
+import com.vanta.live.auth.CreatedBroadcast
+import com.vanta.live.auth.AuthViewModel
+import com.vanta.live.auth.StreamAspect
 import com.vanta.live.ui.components.VantaMark
-import com.vanta.live.ui.components.formatDuration
-import com.vanta.live.ui.theme.VantaBg
-import com.vanta.live.ui.theme.VantaBgSecondary
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaFaint
-import com.vanta.live.ui.theme.VantaLive
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
-import com.vanta.live.ui.theme.VantaWarning
+import com.vanta.live.ui.live.LiveControlScreen
+import com.vanta.live.ui.live.NewLivestreamScreen
+import com.vanta.live.ui.login.LoginScreen
+import com.vanta.live.ui.navigation.VantaNavBar
+import com.vanta.live.ui.profile.ProfileScreen
+import com.vanta.live.ui.theme.Vanta
+import com.vanta.live.ui.theme.VantaDisplay
 import kotlinx.coroutines.launch
 
-private enum class VantaTab(
-    val route: String,
-    val label: String,
-    val glyph: Glyph,
-) {
-    STUDIO("studio", "Studio", Glyph.STUDIO),
-    SCENES("scenes", "Scenes", Glyph.SCENES),
-    SOURCES("sources", "Sources", Glyph.SOURCES),
-    REMOTE("remote", "Remote", Glyph.REMOTE),
-    LIBRARY("library", "Library", Glyph.RECORDINGS),
-    SETTINGS("settings", "Settings", Glyph.SETTINGS),
-}
-
+/**
+ * VANTA Live V2 shell.
+ *
+ * Authentication gates the application; once a channel is connected the three
+ * primary destinations (Settings, Profile, Scenes) live in a swipeable pager
+ * with a persistent text navigation bar. Scene editing and the livestream
+ * workflow open as full-screen routes on top of the pager.
+ */
 @Composable
 fun VantaApp() {
-    val vm: StudioViewModel = viewModel()
-    val project by vm.project.collectAsStateWithLifecycle()
-    val recording by vm.recording.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val activity = context as? Activity
+    val app = LocalContext.current.applicationContext as VantaApplication
+    val authVm: AuthViewModel = viewModel()
+    val studioVm: StudioViewModel = viewModel()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var route by rememberSaveable { mutableStateOf(VantaTab.STUDIO.route) }
-    var editorReturn by rememberSaveable { mutableStateOf(VantaTab.SCENES.route) }
-    var selectedSourceId by remember { mutableStateOf<String?>(null) }
+    val settings by app.container.settingsStore.settings.collectAsStateWithLifecycle()
+    val authState by authVm.authState.collectAsStateWithLifecycle()
+    val dashboard by authVm.dashboard.collectAsStateWithLifecycle()
+    val project by studioVm.project.collectAsStateWithLifecycle()
 
-    val isEditor = route == "editor"
-    val isLicenses = route == "licenses"
-    val isPrivacy = route == "privacy"
-    val showChrome = !isEditor && !isLicenses && !isPrivacy
-    val activeTab = VantaTab.values().firstOrNull { it.route == route }
-
-    LaunchedEffect(project.activeSceneId) {
-        selectedSourceId = null
-    }
-
-    LaunchedEffect(project.settings.keepScreenOn) {
-        if (project.settings.keepScreenOn) {
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-    DisposableEffect(activity) {
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
-
-    LaunchedEffect(recording.notice) {
-        val notice = recording.notice
-        if (notice != null) {
-            vm.consumeNotice()
-            snackbarHostState.showSnackbar(notice)
-        }
-    }
-    LaunchedEffect(recording.error) {
-        val error = recording.error
-        if (error != null) {
-            snackbarHostState.showSnackbar(error, withDismissAction = true)
-        }
-    }
-
-    val projectionManager = remember(context) {
-        context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
-    }
-    var pendingStart by remember { mutableStateOf(false) }
-
-    fun granted(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-
-    val projectionLauncher = rememberLauncherForActivityResult(
+    val signInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        val data = result.data
-        if (result.resultCode == Activity.RESULT_OK && data != null) {
-            val settings = vm.settingsForRecording()
-            val intent = RecordingService.buildStartIntent(
-                context = context,
-                resultCode = result.resultCode,
-                data = data,
-                settings = settings,
-                preset = vm.effectivePreset,
+        authVm.onSignInResult(result.data)
+    }
+
+    AnimatedContent(
+        targetState = authState,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "auth-gate",
+        modifier = Modifier.fillMaxSize(),
+    ) { state ->
+        when (state) {
+            AuthState.Initializing -> StartupScreen()
+            AuthState.SignedOut -> LoginScreen(
+                state = state,
+                onSignIn = { runCatching { signInLauncher.launch(authVm.signInIntent()) } },
+                onRetry = { runCatching { signInLauncher.launch(authVm.signInIntent()) } },
             )
-            runCatching { ContextCompat.startForegroundService(context, intent) }
-                .onFailure { error ->
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            "Could not start screen capture: ${error.message ?: "unknown error"}",
-                        )
-                    }
+            is AuthState.Error -> LoginScreen(
+                state = state,
+                onSignIn = { runCatching { signInLauncher.launch(authVm.signInIntent()) } },
+                onRetry = { runCatching { signInLauncher.launch(authVm.signInIntent()) } },
+            )
+            is AuthState.SignedIn -> ConnectedShell(
+                authVm = authVm,
+                studioVm = studioVm,
+                profile = state.profile,
+                dashboard = dashboard,
+                settingsStore = app.container.settingsStore,
+                snackbarHostState = snackbarHostState,
+                onSignOut = {
+                    authVm.signOut()
+                    scope.launch { snackbarHostState.showSnackbar("Signed out of YouTube.") }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectedShell(
+    authVm: AuthViewModel,
+    studioVm: StudioViewModel,
+    profile: com.vanta.live.auth.ChannelProfile?,
+    dashboard: com.vanta.live.auth.DashboardState,
+    settingsStore: com.vanta.live.data.SettingsStore,
+    snackbarHostState: SnackbarHostState,
+    onSignOut: () -> Unit,
+) {
+    val colors = Vanta.colors
+    val scope = rememberCoroutineScope()
+
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val project by studioVm.project.collectAsStateWithLifecycle()
+
+    var destination by rememberSaveable { mutableStateOf(VantaDestination.default) }
+    val pagerState = rememberPagerState(
+        initialPage = VantaDestination.default.ordinal,
+        pageCount = { VantaDestination.entries.size },
+    )
+
+    // Full-screen routes on top of the pager: "editor", "new_live", "control".
+    var route by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedSourceId by remember { mutableStateOf<String?>(null) }
+    var aspect by rememberSaveable { mutableStateOf(settings.preferredAspect) }
+
+    var creating by remember { mutableStateOf(false) }
+    var createError by remember { mutableStateOf<String?>(null) }
+    var created by remember { mutableStateOf<CreatedBroadcast?>(null) }
+    var ending by remember { mutableStateOf(false) }
+    var endError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        authVm.refreshDashboard()
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        val target = VantaDestination.entries[pagerState.currentPage]
+        if (destination != target) destination = target
+    }
+    LaunchedEffect(destination) {
+        if (pagerState.currentPage != destination.ordinal) {
+            pagerState.animateScrollToPage(destination.ordinal)
+        }
+    }
+
+    fun openNewLivestream() {
+        createError = null
+        created = null
+        endError = null
+        route = "new_live"
+    }
+
+    fun endBroadcast() {
+        val broadcast = created ?: return
+        ending = true
+        endError = null
+        scope.launch {
+            when (val result = authVm.youtube.endBroadcast(broadcast.broadcastId)) {
+                is ApiResult.Success -> {
+                    snackbarHostState.showSnackbar("Broadcast ended on YouTube.")
+                    created = null
+                    route = null
+                    authVm.refreshDashboard()
                 }
-        } else {
-            scope.launch {
-                snackbarHostState.showSnackbar("Screen capture permission was not granted.")
+                is ApiResult.Failure -> endError = result.message
             }
+            ending = false
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { results ->
-        if (results[Manifest.permission.RECORD_AUDIO] == false) {
-            vm.notifyUser("Microphone permission denied — recording will be video only.")
-        }
-        if (pendingStart) {
-            pendingStart = false
-            val manager = projectionManager
-            if (manager == null) {
-                vm.notifyUser("Screen capture is unavailable on this device.")
-            } else {
-                runCatching { projectionLauncher.launch(manager.createScreenCaptureIntent()) }
-                    .onFailure {
-                        vm.notifyUser("Could not open the screen-capture prompt.")
+    BackHandler(enabled = route != null) {
+        route = null
+        endError = null
+        createError = null
+    }
+    BackHandler(enabled = route == null && destination != VantaDestination.default) {
+        destination = VantaDestination.default
+    }
+
+    if (route != null) {
+        val currentRoute = route
+        when (currentRoute) {
+            "editor" -> SceneEditorScreen(
+                vm = studioVm,
+                aspect = aspect,
+                onAspectChange = { aspect = it },
+                selectedSourceId = selectedSourceId,
+                onSelectSource = { selectedSourceId = it },
+                onBack = { route = null },
+            )
+            "licenses" -> LicensesScreen(onBack = { route = null })
+            "privacy" -> PrivacyScreen(onBack = { route = null })
+            "new_live" -> NewLivestreamScreen(
+                scenes = project.scenes,
+                activeSceneId = project.activeSceneId,
+                defaultPrivacy = settings.defaultPrivacy,
+                defaultAspect = aspect,
+                creating = creating,
+                error = createError,
+                onBack = { route = null },
+                onCreate = { draft ->
+                    creating = true
+                    createError = null
+                    scope.launch {
+                        when (val result = authVm.youtube.createBroadcast(draft)) {
+                            is ApiResult.Success -> {
+                                created = result.value
+                                route = "control"
+                            }
+                            is ApiResult.Failure -> createError = result.message
+                        }
+                        creating = false
                     }
+                },
+            )
+            "control" -> {
+                val broadcast = created
+                if (broadcast == null) {
+                    // The process was recreated; do not show a fake control page.
+                    LaunchedEffect(Unit) { route = null }
+                } else {
+                    LiveControlScreen(
+                        broadcast = broadcast,
+                        ending = ending,
+                        endError = endError,
+                        onEnd = { endBroadcast() },
+                        onBack = { route = null },
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = colors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            VantaNavBar(
+                selected = destination,
+                onSelect = { target -> destination = target },
+                modifier = Modifier.background(colors.background),
+            )
+        },
+    ) { innerPadding ->
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            beyondViewportPageCount = 1,
+            userScrollEnabled = true,
+            key = { VantaDestination.entries[it].name },
+        ) { page ->
+            when (VantaDestination.entries[page]) {
+                VantaDestination.PROFILE -> ProfileScreen(
+                    profile = profile,
+                    dashboard = dashboard,
+                    isRefreshing = dashboard.loading,
+                    onNewLivestream = { openNewLivestream() },
+                    onRetry = { authVm.refreshDashboard() },
+                    onSignOut = onSignOut,
+                )
+                VantaDestination.SCENES -> ScenesScreen(
+                    vm = studioVm,
+                    aspect = aspect,
+                    onAspectChange = {
+                        aspect = it
+                        settingsStore.update { current -> current.copy(preferredAspect = it) }
+                    },
+                    onEditScene = { sceneId ->
+                        studioVm.setActiveScene(sceneId)
+                        selectedSourceId = null
+                        route = "editor"
+                    },
+                    onSelectSource = { selectedSourceId = it },
+                )
+                VantaDestination.SETTINGS -> SettingsScreen(
+                    settingsStore = settingsStore,
+                    profile = profile,
+                    onSignOut = onSignOut,
+                    onOpenLicenses = { route = "licenses" },
+                    onOpenPrivacy = { route = "privacy" },
+                )
             }
         }
     }
+}
 
-    fun requestRecording() {
-        if (recording.isRunningOrBusy) return
-        val manager = projectionManager
-        if (manager == null) {
-            vm.notifyUser("Screen capture is unavailable on this device.")
-            return
-        }
-        val needed = buildList {
-            if (project.settings.audioSource != AudioSource.NONE &&
-                !granted(Manifest.permission.RECORD_AUDIO)
-            ) {
-                add(Manifest.permission.RECORD_AUDIO)
-            }
-            if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        if (needed.isEmpty()) {
-            runCatching { projectionLauncher.launch(manager.createScreenCaptureIntent()) }
-                .onFailure { vm.notifyUser("Could not open the screen-capture prompt.") }
-        } else {
-            pendingStart = true
-            permissionLauncher.launch(needed.toTypedArray())
-        }
-    }
-
-    fun openEditor(returnTo: String) {
-        editorReturn = returnTo
-        route = "editor"
-    }
-
-    BackHandler(enabled = isEditor || isLicenses || isPrivacy) {
-        route = when {
-            isEditor -> editorReturn
-            isPrivacy -> VantaTab.SETTINGS.route
-            else -> VantaTab.SETTINGS.route
-        }
-    }
-
-    BoxWithConstraints(
+@Composable
+private fun StartupScreen() {
+    val colors = Vanta.colors
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(listOf(Color(0xFF0A0A18), VantaBg, VantaBg)),
-            ),
-    ) {
-        val wide = maxWidth > maxHeight && maxWidth >= 700.dp
-        val safeChrome = Modifier
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                ),
-            )
-            .then(if (wide || !showChrome) Modifier.navigationBarsPadding() else Modifier)
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = {
-                SnackbarHost(snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = VantaSurfaceElevated,
-                        contentColor = VantaText,
-                        actionColor = VantaCyan,
-                    )
-                }
-            },
-            bottomBar = {
-                if (!wide && showChrome) {
-                    Column {
-                        if (route != VantaTab.STUDIO.route && recording.isActive) {
-                            RecordingBanner(
-                                recording = recording,
-                                onClick = { route = VantaTab.STUDIO.route },
-                            )
-                        }
-                        VantaBottomBar(
-                            active = route,
-                            onSelect = { route = it },
-                        )
-                    }
-                }
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .then(safeChrome),
-            ) {
-                if (wide && showChrome) {
-                    VantaRail(
-                        active = route,
-                        onSelect = { route = it },
-                    )
-                }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    when {
-                        isLicenses -> LicensesScreen(
-                            onBack = { route = VantaTab.SETTINGS.route },
-                        )
-                        isPrivacy -> PrivacyScreen(
-                            onBack = { route = VantaTab.SETTINGS.route },
-                        )
-                        isEditor -> SceneEditorScreen(
-                            vm = vm,
-                            selectedSourceId = selectedSourceId,
-                            onSelectSource = { selectedSourceId = it },
-                            onBack = { route = editorReturn },
-                        )
-                        else -> when (activeTab ?: VantaTab.STUDIO) {
-                            VantaTab.STUDIO -> StudioScreen(
-                                vm = vm,
-                                selectedSourceId = selectedSourceId,
-                                onSelectSource = { selectedSourceId = it },
-                                onEditScene = { openEditor(VantaTab.STUDIO.route) },
-                                onOpenSettings = { route = VantaTab.SETTINGS.route },
-                                onStartRecording = { requestRecording() },
-                            )
-                            VantaTab.SCENES -> ScenesScreen(
-                                vm = vm,
-                                onEditScene = { openEditor(VantaTab.SCENES.route) },
-                                onSelectSource = { selectedSourceId = it },
-                            )
-                            VantaTab.SOURCES -> SourcesScreen(
-                                vm = vm,
-                                selectedSourceId = selectedSourceId,
-                                onSelectSource = { selectedSourceId = it },
-                            )
-                            VantaTab.REMOTE -> RemoteCameraScreen(
-                                onGoToStudio = { route = VantaTab.STUDIO.route },
-                            )
-                            VantaTab.LIBRARY -> RecordingsScreen(
-                                vm = vm,
-                                onGoToStudio = { route = VantaTab.STUDIO.route },
-                            )
-                            VantaTab.SETTINGS -> SettingsScreen(
-                                vm = vm,
-                                onOpenLicenses = { route = "licenses" },
-                                onOpenPrivacy = { route = "privacy" },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecordingBanner(
-    recording: RecordingState,
-    onClick: () -> Unit,
-) {
-    val paused = recording.phase == RecordingPhase.PAUSED
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(VantaLive.copy(alpha = 0.14f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(if (paused) VantaWarning else VantaLive),
-        )
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = if (paused) "PAUSED" else "REC",
-            color = if (paused) VantaWarning else VantaLive,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = formatDuration(recording.elapsedMs),
-            color = VantaText,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = "Open Studio",
-            color = VantaMuted,
-            fontSize = 8.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun VantaBottomBar(
-    active: String,
-    onSelect: (String) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(VantaBgSecondary)
-            .border(1.dp, VantaBorder.copy(alpha = 0.6f)),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 4.dp, vertical = 5.dp),
-        ) {
-            VantaTab.values().forEach { tab ->
-                val selected = tab.route == active
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelect(tab.route) }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 34.dp, height = 24.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (selected) VantaPurple.copy(alpha = 0.2f) else Color.Transparent,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        VantaIcon(
-                            glyph = tab.glyph,
-                            modifier = Modifier.size(17.dp),
-                            tint = if (selected) VantaCyan else VantaMuted,
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = tab.label,
-                        color = if (selected) VantaText else VantaFaint,
-                        fontSize = 8.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VantaRail(
-    active: String,
-    onSelect: (String) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .width(78.dp)
-            .fillMaxHeight()
-            .background(VantaBgSecondary.copy(alpha = 0.7f))
-            .border(1.dp, VantaBorder.copy(alpha = 0.5f))
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 10.dp),
+            .background(colors.background)
+            .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        VantaMark(size = 26.dp)
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier
-                .width(38.dp)
-                .height(1.dp)
-                .background(VantaBorder),
+        VantaMark(size = 72.dp)
+        Text(
+            text = "VANTA LIVE",
+            style = VantaDisplay.title.copy(letterSpacing = 3.sp),
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
         )
-        Spacer(Modifier.height(4.dp))
-        VantaTab.values().forEach { tab ->
-            val selected = tab.route == active
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) VantaPurple.copy(alpha = 0.18f) else Color.Transparent)
-                    .clickable { onSelect(tab.route) }
-                    .padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                VantaIcon(
-                    glyph = tab.glyph,
-                    modifier = Modifier.size(18.dp),
-                    tint = if (selected) VantaCyan else VantaMuted,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = tab.label,
-                    color = if (selected) VantaText else VantaFaint,
-                    fontSize = 8.sp,
-                    maxLines = 1,
-                )
-            }
-        }
+        CircularProgressIndicator(
+            modifier = Modifier
+                .padding(top = 24.dp)
+                .size(20.dp),
+            color = colors.accent,
+            strokeWidth = 2.dp,
+        )
     }
 }

@@ -4,13 +4,11 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Interface for streaming protocol implementations (RTMP, SRT, etc.).
+ * Interface for streaming protocol implementations (RTMP today, SRT later).
  *
- * Implementations handle the low-level protocol details: handshake,
- * chunking, flow control, and reconnection logic.
- *
- * The engine is stateless between sessions — a new instance should be
- * created for each streaming session.
+ * Implementations own the transport, chunking/muxing and the health flow. A
+ * new engine instance is created for each connection attempt; [start] may be
+ * called once per instance.
  */
 interface StreamingEngine {
 
@@ -18,13 +16,17 @@ interface StreamingEngine {
     val protocol: StreamingProtocol
 
     /**
-     * Starts the streaming session.
+     * Connects and starts publishing.
      *
-     * @param config Streaming configuration (validated and sanitized).
-     * @param videoSource Channel of encoded video frames (H.264/HEVC annex-B NAL units).
-     * @param audioSource Channel of encoded audio frames (AAC ADTS frames).
-     * @return StateFlow emitting [StreamHealth] updates.
-     * @throws StreamingException if connection fails or handshake fails.
+     * Suspends until the server has acknowledged `publish` (RTMP) or the
+     * protocol-specific handshake has completed. On failure a
+     * [StreamingException] is thrown and the engine has released its socket.
+     *
+     * @param config Validated streaming configuration.
+     * @param videoSource Encoded H.264/HEVC frames (Annex-B or length-prefixed).
+     * @param audioSource Encoded AAC frames (raw AAC or ADTS).
+     * @return A [StateFlow] of health snapshots. It starts at CONNECTING and
+     *         ends at DISCONNECTED/ERROR when the engine stops.
      */
     fun start(
         config: StreamingConfig,
@@ -33,56 +35,54 @@ interface StreamingEngine {
     ): StateFlow<StreamHealth>
 
     /**
-     * Stops the streaming session gracefully.
-     *
-     * Flushes pending data, sends FCUnpublish (RTMP) or closes SRT socket,
-     * then closes the underlying socket.
+     * Disconnects gracefully (RTMP `FCUnpublish`/`deleteStream` + socket close).
+     * Idempotent and safe to call from any coroutine.
      */
     suspend fun stop()
 
     /**
-     * Sends a video frame immediately (bypassing the channel).
+     * Queues a video frame immediately, bypassing the source channel.
      *
-     * Used for keyframe requests or when the channel backpressure
-     * would cause excessive latency.
-     *
-     * @param frame Encoded video frame (keyframe strongly recommended).
-     * @return true if queued/sent, false if engine not ready.
+     * Used for keyframe requests or low-latency injection. Returns false when
+     * the engine is not ready or its bounded queue is full.
      */
     fun sendVideo(frame: EncodedFrame): Boolean
 
-    /**
-     * Sends an audio frame immediately.
-     *
-     * @param frame Encoded audio frame.
-     * @return true if queued/sent, false if engine not ready.
-     */
+    /** Queues an audio frame immediately. Returns false when the queue is full. */
     fun sendAudio(frame: EncodedFrame): Boolean
 
-    /** Returns the latest health snapshot. */
+    /** Latest health snapshot. */
     val health: StreamHealth
 
-    /** Returns true if the engine is currently connected and streaming. */
+    /** Observable health updates. */
+    val healthFlow: StateFlow<StreamHealth>
+
+    /** True while the transport is connected and media is being accepted. */
     val isStreaming: Boolean
+
+    /** Asks the host app to force a keyframe on the video encoder. */
+    fun requestKeyframe()
 }
 
 /**
  * An encoded media frame ready for transmission.
  *
- * Video: H.264/HEVC annex-B NAL units (one or more NALs per frame).
- * Audio: AAC ADTS frames.
+ * Video: H.264/HEVC bitstream, either Annex-B start-code delimited or
+ * length-prefixed (AVCC). Audio: raw AAC payload or an ADTS frame.
  */
 data class EncodedFrame(
     /** Presentation timestamp in microseconds (monotonic from session start). */
     val ptsUs: Long,
     /** Decode timestamp in microseconds (for video with B-frames). */
     val dtsUs: Long = 0,
-    /** Frame payload (NAL units or ADTS frame). */
+    /** Frame payload (NAL units or AAC frame). */
     val data: ByteArray,
     /** True if this is a keyframe (IDR for H.264, I-frame for HEVC). */
     val isKeyframe: Boolean = false,
-    /** Frame type for debugging/logging. */
+    /** Frame media type. */
     val frameType: FrameType = FrameType.VIDEO,
+    /** True for an AVC/AAC codec-configuration frame (sequence header). */
+    val isCodecConfig: Boolean = false,
 ) {
     /** Size in bytes. */
     val size: Int get() = data.size
@@ -95,15 +95,36 @@ enum class FrameType {
     METADATA,
 }
 
-/** Exception thrown by streaming engines. */
+/**
+ * Error taxonomy for streaming.
+ *
+ * [recoverable] drives the reconnect policy: transient network/protocol errors
+ * are retried with backoff, while invalid configuration or unsupported
+ * protocol errors are terminal.
+ */
 class StreamingException(
     message: String,
     cause: Throwable? = null,
-    /** Whether the error is recoverable (e.g., temporary network issue). */
     val recoverable: Boolean = false,
 ) : Exception(message, cause)
 
 /** Factory for creating streaming engines — allows injection in tests. */
 interface StreamingEngineFactory {
     fun create(protocol: StreamingProtocol): StreamingEngine
+}
+
+/**
+ * Default factory. RTMP and RTMPS share the same engine; SRT is not
+ * implemented by this module yet and fails fast rather than pretending.
+ */
+class RtmpStreamingEngineFactory : StreamingEngineFactory {
+    override fun create(protocol: StreamingProtocol): StreamingEngine = when (protocol) {
+        StreamingProtocol.RTMP,
+        StreamingProtocol.RTMPS,
+        -> RtmpEngine()
+        else -> throw StreamingException(
+            message = "Protocol $protocol is not supported by :core:streaming yet",
+            recoverable = false,
+        )
+    }
 }

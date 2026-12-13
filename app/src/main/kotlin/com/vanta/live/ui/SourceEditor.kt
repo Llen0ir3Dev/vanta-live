@@ -51,14 +51,7 @@ import com.vanta.live.ui.components.VantaIconButton
 import com.vanta.live.ui.components.VantaSlider
 import com.vanta.live.ui.components.parseHexColor
 import com.vanta.live.ui.components.percentString
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaLive
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.theme.Vanta
 import java.io.File
 import kotlin.math.roundToInt
 
