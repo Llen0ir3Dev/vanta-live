@@ -29,8 +29,15 @@ android {
         applicationId = "com.vanta.live"
         minSdk = 29
         targetSdk = 36
-        versionCode = System.getenv("VANTA_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("VANTA_VERSION_NAME") ?: "1.0.0"
+        versionCode = System.getenv("VANTA_VERSION_CODE")?.toIntOrNull() ?: 2
+        versionName = System.getenv("VANTA_VERSION_NAME") ?: "2.0.0"
+
+        // Optional web client id for Google Sign-In id-token requests. The
+        // classic Android OAuth client (package + signing certificate) is
+        // enough for GoogleAuthUtil, so the app builds and runs without it.
+        // Never commit a real client id; CI injects it when configured.
+        val googleWebClientId = System.getenv("VANTA_GOOGLE_WEB_CLIENT_ID").orEmpty()
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -128,7 +135,13 @@ dependencies {
     implementation("androidx.compose.material3:material3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // V2 live streaming: Google identity + YouTube Data API over REST.
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
