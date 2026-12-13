@@ -168,9 +168,9 @@ class GoogleAuthController(context: Context) : AccessTokenProvider {
         withContext(Dispatchers.IO) {
             try {
                 if (forceRefresh) {
-                    runCatching { GoogleAuthUtil.invalidateToken(appContext, androidAccount) }
+                    runCatching { GoogleAuthUtil.invalidateToken(appContext, accountName, TOKEN_SCOPE) }
                 }
-                val token = GoogleAuthUtil.getToken(appContext, androidAccount, TOKEN_SCOPE)
+                val token = GoogleAuthUtil.getToken(appContext, accountName, TOKEN_SCOPE)
                 synchronized(tokenLock) {
                     cachedToken = token
                     cachedTokenAccountName = accountName

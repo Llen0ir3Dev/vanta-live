@@ -754,8 +754,6 @@ private fun InfoRow(label: String, value: String, onCopy: (() -> Unit)? = null, 
             )
             if (onCopy != null) {
                 VantaIcon(Glyph.LINK, Modifier.size(18.dp), colors.accent)
-                    .let { it }
-                // Clickable copy area
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -953,7 +951,7 @@ private fun ConnectionStatusCard(streamHealth: StreamHealth, liveState: LiveStat
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = if (isLive) "Streaming to ${selectedDestination?.label ?: "platform"}" else "Ready to connect",
+                    text = if (isLive) "Streaming to ${selectedDestination.label}" else "Ready to connect",
                     color = colors.textTertiary,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1136,7 +1134,7 @@ private fun StreamControlsCard(
                 Text(text = createError, color = colors.live, style = MaterialTheme.typography.bodySmall)
             }
 
-            com.vanta.live.ui.components.GradientActionButton(
+            com.vanta.live.ui.components.VantaButton(
                 text = "Go Live",
                 onClick = onCreateBroadcast,
                 glyph = Glyph.SIGNAL,

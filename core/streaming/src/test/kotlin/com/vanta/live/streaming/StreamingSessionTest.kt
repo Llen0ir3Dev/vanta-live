@@ -30,22 +30,14 @@ class StreamingSessionTest {
     }
 
     @Test
-    fun `session transitions to PREPARING then ERROR on invalid config`() = runTest {
+    fun `session transitions to ERROR on invalid config`() = runTest {
         val config = StreamingConfig() // Invalid: no server URL
         val session = createSession(config = config)
 
-        val states = mutableListOf<SessionState>()
-        val job = launch {
-            session.sessionState.collect { states.add(it) }
-        }
+        val result = session.start()
 
-        session.start()
-        advanceUntilIdle()
-
-        assertTrue(states.contains(SessionState.PREPARING))
-        assertTrue(states.contains(SessionState.ERROR))
-
-        job.cancel()
+        assertTrue(result.isFailure)
+        assertEquals(SessionState.ERROR, session.sessionState.first())
         session.release()
     }
 

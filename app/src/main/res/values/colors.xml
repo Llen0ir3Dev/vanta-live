@@ -12,5 +12,8 @@
     <color name="vanta_text_secondary">#A1A1B5</color>
     <color name="vanta_live">#FF1744</color>
     <color name="vanta_success">#10B981</color>
+    <color name="vanta_warning">#FBBF24</color>
+    <color name="vanta_pink">#F472B6</color>
+    <color name="vanta_on_accent">#FFFFFF</color>
     <color name="ic_launcher_background">#070710</color>
 </resources>
