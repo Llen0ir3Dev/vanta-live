@@ -771,10 +771,11 @@ fun VantaIcon(
             Glyph.UNDO -> {
                 drawArc(
                     color = tint,
-                    topLeft = p(0.25f, 0.25f),
-                    size = Size(s * 0.5f, s * 0.5f),
                     startAngle = 130f,
                     sweepAngle = 230f,
+                    useCenter = false,
+                    topLeft = p(0.25f, 0.25f),
+                    size = Size(s * 0.5f, s * 0.5f),
                     style = stroke,
                 )
                 drawLine(
@@ -796,10 +797,11 @@ fun VantaIcon(
             Glyph.REDO -> {
                 drawArc(
                     color = tint,
-                    topLeft = p(0.25f, 0.25f),
-                    size = Size(s * 0.5f, s * 0.5f),
                     startAngle = -50f,
                     sweepAngle = 230f,
+                    useCenter = false,
+                    topLeft = p(0.25f, 0.25f),
+                    size = Size(s * 0.5f, s * 0.5f),
                     style = stroke,
                 )
                 drawLine(

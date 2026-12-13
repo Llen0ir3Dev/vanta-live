@@ -3,7 +3,6 @@ package com.vanta.live.streaming
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.flow.first
@@ -13,7 +12,6 @@ import org.junit.Test
 
 class StreamingSessionTest {
 
-    private val testDispatcher = StandardTestDispatcher()
     private val fakeClock = FakeClock()
     private var videoChannel: Channel<EncodedFrame>? = null
     private var audioChannel: Channel<EncodedFrame>? = null

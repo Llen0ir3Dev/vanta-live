@@ -556,6 +556,47 @@ private fun AlignChip(
 }
 
 @Composable
+private fun ColorSwatch(
+    hex: String,
+    selected: String,
+    includeTransparent: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    val color = parseHexColor(hex, Color.Transparent)
+    val isSelected = selected.equals(hex, ignoreCase = true)
+    val isTransparent = color.alpha == 0f
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (isTransparent) Vanta.colors.surface else color)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) Vanta.colors.cyan else Vanta.colors.border,
+                shape = CircleShape,
+            )
+            .clickable { onSelect(hex) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isTransparent) {
+            Canvas(Modifier.size(30.dp)) {
+                drawLine(
+                    color = Vanta.colors.live.copy(alpha = 0.8f),
+                    start = Offset(size.width * 0.2f, size.height * 0.8f),
+                    end = Offset(size.width * 0.8f, size.height * 0.2f),
+                    strokeWidth = 2f,
+                )
+                drawCircle(
+                    color = Vanta.colors.border,
+                    radius = size.minDimension / 2f - 1f,
+                    style = Stroke(width = 1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PaletteRow(
     selected: String,
     includeTransparent: Boolean,
@@ -567,37 +608,7 @@ private fun PaletteRow(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         colors.forEach { hex ->
-            val color = parseHexColor(hex, Color.Transparent)
-            val isSelected = selected.equals(hex, ignoreCase = true)
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(if (color.alpha == 0f) Vanta.colors.surface else color)
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) Vanta.colors.cyan else Vanta.colors.border,
-                        shape = CircleShape,
-                    )
-                    .clickable { onSelect(hex) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (color.alpha == 0f) {
-                    Canvas(Modifier.size(30.dp)) {
-                        drawLine(
-                            color = Vanta.colors.live.copy(alpha = 0.8f),
-                            start = Offset(size.width * 0.2f, size.height * 0.8f),
-                            end = Offset(size.width * 0.8f, size.height * 0.2f),
-                            strokeWidth = 2f,
-                        )
-                        drawCircle(
-                            color = Vanta.colors.border,
-                            radius = size.minDimension / 2f - 1f,
-                            style = Stroke(width = 1f),
-                        )
-                    }
-                }
-            }
+            ColorSwatch(hex, selected, includeTransparent, onSelect)
         }
     }
 }
