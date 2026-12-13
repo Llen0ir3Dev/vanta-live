@@ -81,7 +81,7 @@ fun SceneEditorBody(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val project by vm.project.collectAsStateWithLifecycle()
+    val project = vm.project.value
     val colors = Vanta.colors
     val scene = project.activeScene
 
@@ -98,9 +98,9 @@ fun SceneEditorBody(
     // Auto-save is handled by ProjectStore; this tracks UI-level "has changes
     // since last acknowledgment" for the save indicator.
     var lastSeenProject by remember { mutableStateOf<StudioProject?>(null) }
-    val dirty = lastSeenProject != project.value
-    LaunchedEffect(project.value) {
-        lastSeenProject = project.value
+    val dirty = lastSeenProject != project
+    LaunchedEffect(project) {
+        lastSeenProject = project
     }
 
     val pickImage = rememberImagePicker { path ->

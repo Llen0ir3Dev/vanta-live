@@ -1,18 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.VantaLive" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.VantaLive" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowBackground">@color/vanta_bg</item>
-        <item name="colorPrimary">@color/vanta_purple</item>
-        <item name="colorOnPrimary">@color/vanta_on_accent</item>
-        <item name="colorSecondary">@color/vanta_cyan</item>
-        <item name="colorOnSecondary">@color/vanta_on_accent</item>
-        <item name="colorTertiary">@color/vanta_pink</item>
-        <item name="colorOnTertiary">@color/vanta_on_accent</item>
-        <item name="colorError">@color/vanta_live</item>
-        <item name="colorOnError">@android:color/white</item>
-        <item name="colorSurface">@color/vanta_surface</item>
-        <item name="colorOnSurface">@color/vanta_text</item>
+        <item name="android:colorAccent">@color/vanta_purple_electric</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@color/vanta_bg</item>
         <item name="android:windowLightStatusBar">false</item>
