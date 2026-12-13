@@ -354,6 +354,471 @@ fun SettingsScreen(
         }
 
         // -------------------------------------------------------------------
+        // Remote Devices
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Remote Devices") {
+                SettingBlock(
+                    title = "Remote Camera",
+                    description = "Pair a second phone as a wireless camera source for your scenes.",
+                ) {
+                    SettingsButton(
+                        text = "Open Remote Camera",
+                        onClick = { /* TODO: navigate to RemoteCameraScreen */ },
+                        glyph = Glyph.CAMERA,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Remote Control",
+                    description = "Use another phone to control your live stream.",
+                ) {
+                    SettingsButton(
+                        text = "Open Remote Control",
+                        onClick = { /* TODO: navigate to RemoteControlScreen */ },
+                        glyph = Glyph.SIGNAL,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Paired Devices",
+                    description = "Manage connected remote devices and pairing history.",
+                ) {
+                    SettingsButton(
+                        text = "View Paired Devices",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.LINK,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SettingsNote(
+                    "Remote Camera and Remote Control use WebRTC for low-latency communication. " +
+                        "Both devices must be on the same local network for the initial implementation."
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Notifications
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Notifications") {
+                SettingToggle(
+                    title = "Live Status",
+                    description = "Show notifications when a stream goes live or ends.",
+                    checked = true, // TODO: read from settings
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "Stream Interruptions",
+                    description = "Alert when the stream connection is lost or degraded.",
+                    checked = true,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "Device Connection Alerts",
+                    description = "Notify when remote cameras or controllers connect/disconnect.",
+                    checked = true,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "Audio Warnings",
+                    description = "Warn about muted microphone or audio issues during live.",
+                    checked = true,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "Performance Warnings",
+                    description = "Alert about high CPU, thermal throttling, or low memory.",
+                    checked = true,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "App Updates",
+                    description = "Notify when a new version of VANTA Live is available.",
+                    checked = true,
+                    onCheckedChange = { /* TODO */ },
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Appearance & Personalization
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(
+                title = "Appearance & Personalization",
+                subtitle = "Visual preferences and layout options.",
+            ) {
+                SettingBlock(
+                    title = "Theme",
+                    description = "System follows the Android night setting. The choice applies app-wide.",
+                ) {
+                    OptionSelector(
+                        options = ThemeMode.entries.map { it to themeLabel(it) },
+                        selected = settings.themeMode,
+                        onSelect = settingsStore::setThemeMode,
+                    )
+                }
+                SectionDivider()
+                SettingToggle(
+                    title = "Haptics",
+                    description = "Subtle vibration feedback for controls that support it.",
+                    checked = settings.hapticsEnabled,
+                    onCheckedChange = { enabled ->
+                        settingsStore.update { it.copy(hapticsEnabled = enabled) }
+                    },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "Interface Animations",
+                    description = "Enable smooth transitions and micro-animations throughout the app.",
+                    checked = true, // TODO: add to settings
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingBlock(
+                    title = "Layout Density",
+                    description = "Choose between compact and comfortable spacing.",
+                ) {
+                    OptionSelector(
+                        options = listOf(
+                            "comfortable" to "Comfortable",
+                            "compact" to "Compact",
+                        ),
+                        selected = "comfortable",
+                        onSelect = { /* TODO */ },
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Accent Color",
+                    description = "Customize the primary accent color used throughout the app.",
+                ) {
+                    OptionSelector(
+                        options = listOf(
+                            "vanta_purple" to "VANTA Purple",
+                            "electric_purple" to "Electric Purple",
+                            "cyan" to "Cyan",
+                            "pink" to "Pink",
+                        ),
+                        selected = "vanta_purple",
+                        onSelect = { /* TODO */ },
+                    )
+                }
+                SettingsNote(
+                    "The dark theme is the default VANTA Live appearance. Light theme follows Material 3 guidelines."
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Performance
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Performance") {
+                SettingToggle(
+                    title = "Hardware Acceleration",
+                    description = "Use GPU acceleration for scene compositing and preview rendering.",
+                    checked = true, // TODO: add to settings
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingBlock(
+                    title = "Background Behavior",
+                    description = "Choose how VANTA behaves when moved to background.",
+                ) {
+                    OptionSelector(
+                        options = listOf(
+                            "continue" to "Continue streaming/recording",
+                            "pause" to "Pause and resume on return",
+                            "stop" to "Stop completely",
+                        ),
+                        selected = "continue",
+                        onSelect = { /* TODO */ },
+                    )
+                }
+                SectionDivider()
+                SettingsNote(
+                    "Battery usage varies by resolution, frame rate, and active sources. " +
+                        "720p at 30 fps with low latency off produces the least heat."
+                )
+                SettingsNote(
+                    "Thermal throttling may reduce encoder performance on sustained high loads. " +
+                        "Monitor device temperature during long streams."
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Network & Connection
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Network & Connection") {
+                SettingBlock(
+                    title = "Connection Quality",
+                    description = "Current network status and upload capacity.",
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Vanta.colors.success),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Wi-Fi Connected", color = Vanta.colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                            Text("Upload: ~25 Mbps • RTT: ~12 ms", color = Vanta.colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Upload Speed Test",
+                    description = "Measure your current upload bandwidth to the streaming server.",
+                ) {
+                    SettingsButton(
+                        text = "Run Speed Test",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.SPEED,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Stream Server Connectivity",
+                    description = "Test connection to YouTube and custom RTMP endpoints.",
+                ) {
+                    SettingsButton(
+                        text = "Test YouTube Connection",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.PLAY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SettingsButton(
+                        text = "Test Custom RTMP",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.LINK,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Reconnection Behavior",
+                    description = "How VANTA handles network interruptions during live.",
+                ) {
+                    OptionSelector(
+                        options = listOf(
+                            "aggressive" to "Aggressive (reconnect quickly)",
+                            "balanced" to "Balanced (default)",
+                            "conservative" to "Conservative (wait longer)",
+                        ),
+                        selected = "balanced",
+                        onSelect = { /* TODO */ },
+                    )
+                }
+                SectionDivider()
+                SettingToggle(
+                    title = "Network Warnings",
+                    description = "Show alerts when upload speed drops below stream requirements.",
+                    checked = true,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingsNote(
+                    "Data usage estimates: 1080p30 ≈ 1.5 GB/hr, 720p30 ≈ 0.7 GB/hr, 480p30 ≈ 0.3 GB/hr. " +
+                        "Actual usage depends on content complexity and encoder efficiency."
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // License & Legal
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "License & Legal") {
+                SettingsButton(
+                    text = "Open Source Licenses",
+                    onClick = onOpenLicenses,
+                    glyph = Glyph.LINK,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "Privacy Policy",
+                    onClick = onOpenPrivacy,
+                    glyph = Glyph.LOCK,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "Terms of Service",
+                    onClick = { openExternalUrl(context, "https://github.com/Llen0ir3Dev/vanta-live/blob/main/TERMS.md") },
+                    glyph = Glyph.TEXT,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingValueRow(label = "App Version", value = "VANTA Live V2 • ${BuildConfig.VERSION_NAME}")
+                SettingValueRow(label = "Build Type", value = if (BuildConfig.DEBUG) "Debug" else "Release")
+                SettingsNote(
+                    "VANTA Live is licensed under the Apache License 2.0. " +
+                        "Roboto and Roboto Condensed are bundled under the SIL Open Font License 1.1. " +
+                        "Third-party libraries retain their original licenses."
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Help & Support
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Help & Support") {
+                SettingsButton(
+                    text = "Documentation",
+                    onClick = { openExternalUrl(context, "https://github.com/Llen0ir3Dev/vanta-live/wiki") },
+                    glyph = Glyph.TEXT,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "Troubleshooting",
+                    onClick = { openExternalUrl(context, "https://github.com/Llen0ir3Dev/vanta-live/wiki/Troubleshooting") },
+                    glyph = Glyph.SETTINGS,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "FAQ",
+                    onClick = { openExternalUrl(context, "https://github.com/Llen0ir3Dev/vanta-live/wiki/FAQ") },
+                    glyph = Glyph.CHECK,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "Report a Problem",
+                    onClick = { openExternalUrl(context, "https://github.com/Llen0ir3Dev/vanta-live/issues/new") },
+                    glyph = Glyph.EDIT,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "Contact Support",
+                    onClick = { openExternalUrl(context, "mailto:support@vanta-live.dev") },
+                    glyph = Glyph.SIGNAL,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingsButton(
+                    text = "Changelog",
+                    onClick = { openExternalUrl(context, "https://github.com/Llen0ir3Dev/vanta-live/releases") },
+                    glyph = Glyph.LAYERS,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SectionDivider()
+                SettingValueRow(label = "Version", value = BuildConfig.VERSION_NAME)
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Developer / Advanced
+        // -------------------------------------------------------------------
+        item {
+            SettingsSection(title = "Developer / Advanced") {
+                SettingToggle(
+                    title = "Debug Overlay",
+                    description = "Show FPS, memory, and encoder stats on screen.",
+                    checked = false,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingToggle(
+                    title = "Verbose Logging",
+                    description = "Enable detailed logs for debugging streaming issues.",
+                    checked = false,
+                    onCheckedChange = { /* TODO */ },
+                )
+                SectionDivider()
+                SettingBlock(
+                    title = "Rendering Diagnostics",
+                    description = "View scene graph, layer order, and render timing.",
+                ) {
+                    SettingsButton(
+                        text = "Open Diagnostics",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.SPEED,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Streaming Diagnostics",
+                    description = "Inspect RTMP/WebRTC connection, bitrate, and packet loss.",
+                ) {
+                    SettingsButton(
+                        text = "Open Streaming Debug",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.SIGNAL,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Connection Logs",
+                    description = "View WebRTC signaling and ICE candidate history.",
+                ) {
+                    SettingsButton(
+                        text = "View Logs",
+                        onClick = { /* TODO */ },
+                        glyph = Glyph.LAYERS,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SectionDivider()
+                SettingBlock(
+                    title = "Experimental Features",
+                    description = "Enable features that are not yet production-ready.",
+                ) {
+                    SettingsNote(
+                        "Experimental features may cause instability. Enable at your own risk."
+                    )
+                    SettingToggle(
+                        title = "WebRTC Remote Camera",
+                        description = "Allow pairing a second phone as a camera source.",
+                        checked = false,
+                        onCheckedChange = { /* TODO */ },
+                    )
+                    SettingToggle(
+                        title = "WebRTC Remote Control",
+                        description = "Allow controlling VANTA from a second phone.",
+                        checked = false,
+                        onCheckedChange = { /* TODO */ },
+                    )
+                    SettingToggle(
+                        title = "Custom RTMP Endpoints",
+                        description = "Stream to arbitrary RTMP servers (Twitch, Restream, etc.).",
+                        checked = false,
+                        onCheckedChange = { /* TODO */ },
+                    )
+                }
+                SettingsNote(
+                    "Advanced options are intended for developers and power users. " +
+                        "Changing these may affect app stability."
+                )
+            }
+        }
+
+        // -------------------------------------------------------------------
         // Storage
         // -------------------------------------------------------------------
         item {

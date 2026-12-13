@@ -36,11 +36,12 @@ class StreamingSession(
     private val engineFactory: StreamingEngineFactory,
     private val videoSource: ReceiveChannel<EncodedFrame>,
     private val audioSource: ReceiveChannel<EncodedFrame>,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clock: Clock = SystemClock,
 ) {
 
-    private val supervisorJob = scope.coroutineContext[SupervisorJob]
+    // Create the scope with a SupervisorJob for proper lifecycle management
+    private val supervisorJob = SupervisorJob()
+    private val scope = CoroutineScope(supervisorJob + Dispatchers.IO)
 
     private val TAG = "StreamingSession"
 
@@ -245,7 +246,7 @@ class StreamingSession(
 
     /** Releases all resources. Call when session is no longer needed. */
     fun release() {
-        supervisorJob?.cancel()
+        supervisorJob.cancel()
         videoQueue.close()
         audioQueue.close()
     }

@@ -97,7 +97,7 @@ fun SceneEditorBody(
 
     // Auto-save is handled by ProjectStore; this tracks UI-level "has changes
     // since last acknowledgment" for the save indicator.
-    val lastSeenProject by remember { mutableStateOf<StudioProject?>(null) }
+    var lastSeenProject by remember { mutableStateOf<StudioProject?>(null) }
     val dirty = lastSeenProject != project.value
     LaunchedEffect(project.value) {
         lastSeenProject = project.value

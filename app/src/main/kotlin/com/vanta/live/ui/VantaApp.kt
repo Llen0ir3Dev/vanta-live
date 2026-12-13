@@ -48,6 +48,7 @@ import com.vanta.live.auth.StreamAspect
 import com.vanta.live.ui.components.VantaMark
 import com.vanta.live.ui.live.LiveControlScreen
 import com.vanta.live.ui.live.NewLivestreamScreen
+import com.vanta.live.ui.live.StudioLiveScreen
 import com.vanta.live.ui.login.LoginScreen
 import com.vanta.live.ui.navigation.VantaNavBar
 import com.vanta.live.ui.profile.ProfileScreen
@@ -138,7 +139,7 @@ private fun ConnectedShell(
         pageCount = { VantaDestination.entries.size },
     )
 
-    // Full-screen routes on top of the pager: "editor", "new_live", "control".
+    // Full-screen routes on top of the pager: "editor", "new_live", "control", "studio_live".
     var route by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
     var aspect by rememberSaveable { mutableStateOf(settings.preferredAspect) }
@@ -148,6 +149,7 @@ private fun ConnectedShell(
     var created by remember { mutableStateOf<CreatedBroadcast?>(null) }
     var ending by remember { mutableStateOf(false) }
     var endError by remember { mutableStateOf<String?>(null) }
+    var liveRoute by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         authVm.refreshDashboard()
@@ -168,6 +170,10 @@ private fun ConnectedShell(
         created = null
         endError = null
         route = "new_live"
+    }
+
+    fun openStudioLive() {
+        liveRoute = "studio_live"
     }
 
     fun endBroadcast() {
@@ -193,7 +199,10 @@ private fun ConnectedShell(
         endError = null
         createError = null
     }
-    BackHandler(enabled = route == null && destination != VantaDestination.default) {
+    BackHandler(enabled = liveRoute != null) {
+        liveRoute = null
+    }
+    BackHandler(enabled = route == null && liveRoute == null && destination != VantaDestination.default) {
         destination = VantaDestination.default
     }
 
@@ -236,7 +245,6 @@ private fun ConnectedShell(
             "control" -> {
                 val broadcast = created
                 if (broadcast == null) {
-                    // The process was recreated; do not show a fake control page.
                     LaunchedEffect(Unit) { route = null }
                 } else {
                     LiveControlScreen(
@@ -249,6 +257,18 @@ private fun ConnectedShell(
                 }
             }
         }
+        return
+    }
+
+    if (liveRoute != null) {
+        StudioLiveScreen(
+            studioVm = studioVm,
+            authVm = authVm,
+            project = project,
+            settings = settings,
+            onBack = { liveRoute = null },
+            onNewLivestream = { openNewLivestream() },
+        )
         return
     }
 
@@ -295,6 +315,14 @@ private fun ConnectedShell(
                         route = "editor"
                     },
                     onSelectSource = { selectedSourceId = it },
+                )
+                VantaDestination.STUDIO -> StudioLiveScreen(
+                    studioVm = studioVm,
+                    authVm = authVm,
+                    project = project,
+                    settings = settings,
+                    onBack = {},
+                    onNewLivestream = { openNewLivestream() },
                 )
                 VantaDestination.SETTINGS -> SettingsScreen(
                     settingsStore = settingsStore,

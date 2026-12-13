@@ -40,10 +40,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     /** True when there is a redoable change. */
     val canRedo: StateFlow<Boolean> = _history.map { it.canRedo }.asStateFlow()
 
-    private data class History(
-        private val snapshots: List<StudioProject>,
-        private val position: Int,
-        private val maxSize: Int,
+    data class History(
+        val snapshots: List<StudioProject>,
+        val position: Int,
+        val maxSize: Int,
     ) {
         fun canUndo(): Boolean = position > 0
         fun canRedo(): Boolean = position < snapshots.size - 1

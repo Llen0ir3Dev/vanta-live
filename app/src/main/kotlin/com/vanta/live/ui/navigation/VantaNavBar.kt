@@ -23,10 +23,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vanta.live.ui.VantaDestination
+import com.vanta.live.ui.components.Glyph
+import com.vanta.live.ui.components.VantaIcon
 import com.vanta.live.ui.theme.Vanta
 
 /**
- * Text-only bottom navigation in mockup order. The selected destination gets a
+ * Bottom navigation with icon + text in mockup order. The selected destination gets a
  * rounded pill; [selectable] supplies Tab role and the selected state for
  * accessibility. The bar paints its background behind the system navigation
  * inset and keeps 48dp touch targets.
@@ -78,13 +80,24 @@ fun VantaNavBar(
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = destination.label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (isSelected) colors.textPrimary else colors.textSecondary,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            VantaIcon(
+                                glyph = destination.icon,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (isSelected) colors.textPrimary else colors.textSecondary,
+                                strokeWidth = if (isSelected) 2.2.dp else 1.8.dp,
+                            )
+                            Text(
+                                text = destination.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
