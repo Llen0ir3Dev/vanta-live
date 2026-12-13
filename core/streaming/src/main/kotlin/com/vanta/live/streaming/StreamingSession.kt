@@ -19,6 +19,23 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
+ * Clock interface for time operations.
+ * Allows injection of fake clocks for testing.
+ */
+interface Clock {
+    fun currentTimeMillis(): Long
+    fun uptimeMillis(): Long
+}
+
+/**
+ * System clock implementation.
+ */
+object SystemClock : Clock {
+    override fun currentTimeMillis() = System.currentTimeMillis()
+    override fun uptimeMillis() = android.os.SystemClock.uptimeMillis()
+}
+
+/**
  * Manages a complete streaming session lifecycle.
  *
  * Responsibilities:
@@ -87,10 +104,7 @@ class StreamingSession(
     private val pendingPings = mutableMapOf<Long, Long>()
     private val lastRttMs = AtomicLong(0)
 
-    init {
-        // Validate config
-        require(config.isValid()) { "Invalid streaming configuration" }
-    }
+    // Validation moved to start() to allow state transitions
 
     /**
      * Starts the streaming session.
@@ -103,6 +117,12 @@ class StreamingSession(
             }
 
             _sessionState.value = SessionState.PREPARING
+
+            // Validate config
+            if (!config.isValid()) {
+                _sessionState.value = SessionState.ERROR
+                return@withContext Result.failure(IllegalArgumentException("Invalid streaming configuration"))
+            }
 
             // Parse URL
             val parsedUrl = parseRtmpUrl(config.fullRtmpUrl())
@@ -423,16 +443,6 @@ class StreamingSession(
     }
 
     companion object {
-        /** System clock implementation. */
-        interface Clock {
-            fun currentTimeMillis(): Long
-            fun uptimeMillis(): Long
-        }
-
-        object SystemClock : Clock {
-            override fun currentTimeMillis() = System.currentTimeMillis()
-            override fun uptimeMillis() = android.os.SystemClock.uptimeMillis()
-        }
     }
 }
 

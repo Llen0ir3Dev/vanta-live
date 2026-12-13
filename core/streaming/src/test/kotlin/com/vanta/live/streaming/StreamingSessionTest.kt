@@ -81,7 +81,7 @@ class StreamingSessionTest {
             serverUrl = "rtmp://localhost/app",
             streamKey = "testkey",
         ),
-        clock: StreamingSession.Clock = fakeClock,
+        clock: Clock = fakeClock,
     ): StreamingSession {
         return StreamingSession(
             config = config,
@@ -118,7 +118,7 @@ class StreamingSessionTest {
     }
 
     /** Controllable clock for testing. */
-    private class FakeClock : StreamingSession.Clock {
+    private class FakeClock : Clock {
         private var time = 0L
         fun advance(millis: Long) { time += millis }
         override fun currentTimeMillis() = time

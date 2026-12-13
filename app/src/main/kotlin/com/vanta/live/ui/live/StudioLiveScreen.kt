@@ -53,6 +53,7 @@ import com.vanta.live.auth.StreamPrivacy
 import com.vanta.live.model.Scene
 import com.vanta.live.model.StudioProject
 import com.vanta.live.ui.components.Glyph
+import com.vanta.live.ui.components.VantaButton
 import com.vanta.live.ui.components.VantaIcon
 import com.vanta.live.ui.live.NewLivestreamScreen
 import com.vanta.live.ui.live.LiveControlScreen
@@ -803,7 +804,7 @@ private fun AudioMixerLiveCard(
             AudioMeterCard(
                 label = "System Audio",
                 level = if (isLive) (0.2f..0.6f).random() else 0.05f,
-                color = colors.purple,
+                color = colors.accent,
             )
         }
 
@@ -1181,7 +1182,7 @@ private fun QuickActionsCard(
                 label = "Camera",
                 glyph = Glyph.CAMERA,
                 active = false,
-                color = colors.purple,
+                color = colors.accent,
                 onClick = onToggleCamera,
             )
             QuickActionButton(

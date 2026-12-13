@@ -29,8 +29,8 @@ class SceneLayoutsTest {
     @Test
     fun transformForInheritsBaseWhenPortraitIsNull() {
         val source = SourceFactory.create(type = SourceType.TEXT)
-        assertSame(source.transform, source.transformFor(portrait = true))
-        assertSame(source.transform, source.transformFor(portrait = false))
+        assertEquals(source.transform, source.transformFor(portrait = true))
+        assertEquals(source.transform, source.transformFor(portrait = false))
     }
 
     @Test

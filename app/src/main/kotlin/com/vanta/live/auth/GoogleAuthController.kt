@@ -55,7 +55,7 @@ class GoogleAuthController(context: Context) : AccessTokenProvider {
                     requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
                 }
             }
-            .requestScopes(*YOUTUBE_SCOPE_URIS.map { Scope(it) }.toTypedArray())
+            .requestScopes(YOUTUBE_SCOPE_URIS.map { Scope(it) }.toTypedArray())
             .build()
 
     private val signInClient: GoogleSignInClient =
