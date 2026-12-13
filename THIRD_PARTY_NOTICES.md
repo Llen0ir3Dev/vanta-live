@@ -62,9 +62,21 @@ redistributed with this project.
 
 ## Fonts and artwork
 
-VANTA Live ships no third-party fonts or stock artwork. The V mark, wordmark,
-LIVE badge and splash artwork are original vector assets drawn in this
-repository. System UI text uses the platform sans-serif family.
+VANTA Live bundles two open-source font families from Google Fonts:
+
+- **Roboto** — Copyright 2011 Google Inc. Licensed under the SIL Open Font
+  License, Version 1.1. Full text: `docs/licenses/OFL-Roboto.txt` and
+  `app/src/main/assets/licenses/OFL-Roboto.txt`.
+- **Roboto Condensed** — Copyright 2011 Google Inc. Licensed under the SIL
+  Open Font License, Version 1.1. Full text:
+  `docs/licenses/OFL-RobotoCondensed.txt` and
+  `app/src/main/assets/licenses/OFL-RobotoCondensed.txt`.
+
+The bundled static weights are instanced from the official variable fonts
+distributed by Google Fonts. The VANTA symbol is derived from the supplied
+brand asset; the wordmark, LIVE badge and splash artwork are original.
+YouTube Marquee, YouTube Sans and other proprietary typefaces are not bundled,
+extracted or redistributed.
 
 ## Notices for distributed builds
 

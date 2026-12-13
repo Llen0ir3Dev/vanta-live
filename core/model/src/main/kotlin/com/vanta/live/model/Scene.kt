@@ -102,10 +102,27 @@ data class SourceConfig(
     val name: String,
     val visible: Boolean = true,
     val locked: Boolean = false,
+    /** Landscape/base layout. Existing V1 projects store only this transform. */
     val transform: SourceTransform = SourceTransform(),
+    /**
+     * Independent portrait layout. Null means "inherit the base layout", which
+     * keeps projects written by older versions fully compatible.
+     */
+    val portraitTransform: SourceTransform? = null,
     val properties: Map<String, String> = emptyMap(),
 ) {
     fun property(key: String, fallback: String = ""): String = properties[key] ?: fallback
+
+    fun transformFor(portrait: Boolean): SourceTransform =
+        if (portrait) portraitTransform ?: transform else transform
+
+    fun withTransformFor(portrait: Boolean, value: SourceTransform): SourceConfig =
+        if (portrait) copy(portraitTransform = value) else copy(transform = value)
+
+    fun updateTransformFor(
+        portrait: Boolean,
+        update: (SourceTransform) -> SourceTransform,
+    ): SourceConfig = withTransformFor(portrait, update(transformFor(portrait)))
 }
 
 /** Well-known keys used inside [SourceConfig.properties]. */
@@ -157,14 +174,14 @@ object SourceFactory {
         properties: Map<String, String> = emptyMap(),
     ): SourceConfig {
         val defaults = defaultProperties(type) + properties
-        val transform = defaultTransform(type)
         return SourceConfig(
             id = id,
             type = type,
             name = name,
             visible = true,
             locked = type.isCanvas,
-            transform = transform,
+            transform = defaultTransform(type),
+            portraitTransform = defaultPortraitTransform(type),
             properties = defaults,
         )
     }
@@ -217,6 +234,30 @@ object SourceFactory {
 
         else -> SourceTransform()
     }
+
+    /** A phone-friendly starting layout that does not reuse landscape geometry. */
+    fun defaultPortraitTransform(type: SourceType): SourceTransform = when (type) {
+        SourceType.SCREEN -> SourceTransform.FullCanvas
+        SourceType.CAMERA, SourceType.REMOTE_CAMERA ->
+            SourceTransform(x = 0.08f, y = 0.06f, width = 0.84f, height = 0.24f)
+
+        SourceType.TEXT ->
+            SourceTransform(x = 0.06f, y = 0.76f, width = 0.88f, height = 0.1f)
+
+        SourceType.COLOR, SourceType.SHAPE ->
+            SourceTransform(x = 0.12f, y = 0.12f, width = 0.76f, height = 0.18f)
+
+        SourceType.IMAGE, SourceType.GIF ->
+            SourceTransform(x = 0.2f, y = 0.34f, width = 0.6f, height = 0.24f)
+
+        SourceType.OVERLAY ->
+            SourceTransform(x = 0.1f, y = 0.3f, width = 0.8f, height = 0.3f)
+
+        else -> SourceTransform()
+    }
+
+    fun defaultTransformFor(type: SourceType, portrait: Boolean): SourceTransform =
+        if (portrait) defaultPortraitTransform(type) else defaultTransform(type)
 }
 
 @Serializable
@@ -235,6 +276,7 @@ data class Scene(
             val repaired = source.copy(
                 name = source.name.trim().ifBlank { source.type.title },
                 transform = source.transform.sanitized(),
+                portraitTransform = source.portraitTransform?.sanitized(),
             )
             if (source.type == SourceType.SCREEN) {
                 if (canvas == null) {
@@ -242,6 +284,7 @@ data class Scene(
                         visible = true,
                         locked = true,
                         transform = SourceTransform.FullCanvas,
+                        portraitTransform = SourceTransform.FullCanvas,
                     )
                 }
             } else {

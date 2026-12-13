@@ -51,14 +51,7 @@ import com.vanta.live.ui.components.VantaIconButton
 import com.vanta.live.ui.components.VantaSlider
 import com.vanta.live.ui.components.parseHexColor
 import com.vanta.live.ui.components.percentString
-import com.vanta.live.ui.theme.VantaBorder
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaLive
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaPurple
-import com.vanta.live.ui.theme.VantaSurface
-import com.vanta.live.ui.theme.VantaSurfaceElevated
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.theme.Vanta
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -87,7 +80,7 @@ fun SourceEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = VantaSurfaceElevated,
+        containerColor = Vanta.colors.surfaceElevated,
     ) {
         SourceEditorContent(
             source = source,
@@ -124,13 +117,13 @@ fun SourceEditorContent(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = source.type.title,
-                    color = VantaText,
+                    color = Vanta.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                 )
                 Text(
                     text = "Layer ${if (source.locked) "locked" else "editable"}",
-                    color = VantaMuted,
+                    color = Vanta.colors.textSecondary,
                     fontSize = 11.sp,
                 )
             }
@@ -144,7 +137,7 @@ fun SourceEditorContent(
                 glyph = Glyph.DELETE,
                 contentDescription = "Delete source",
                 onClick = onDelete,
-                tint = VantaLive,
+                tint = Vanta.colors.live,
                 enabled = !source.type.isCanvas,
             )
         }
@@ -175,14 +168,14 @@ fun SourceEditorContent(
                 label = if (source.visible) "Visible" else "Hidden",
                 active = source.visible,
                 glyph = if (source.visible) Glyph.EYE else Glyph.EYE_OFF,
-                accent = VantaCyan,
+                accent = Vanta.colors.cyan,
                 onClick = { onUpdate { it.copy(visible = !it.visible) } },
             )
             TogglePill(
                 label = if (source.locked) "Locked" else "Unlocked",
                 active = source.locked,
                 glyph = if (source.locked) Glyph.LOCK else Glyph.UNLOCK,
-                accent = VantaPurple,
+                accent = Vanta.colors.accent,
                 onClick = { onUpdate { it.copy(locked = !it.locked) } },
             )
         }
@@ -477,7 +470,7 @@ fun SourceEditorContent(
                 primary = false,
             )
             TextButton(onClick = onDelete) {
-                Text("Delete layer", color = VantaLive)
+                Text("Delete layer", color = Vanta.colors.live)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -512,10 +505,10 @@ private fun TogglePill(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (active) accent.copy(alpha = 0.14f) else VantaSurface)
+            .background(if (active) accent.copy(alpha = 0.14f) else Vanta.colors.surface)
             .border(
                 1.dp,
-                if (active) accent.copy(alpha = 0.5f) else VantaBorder,
+                if (active) accent.copy(alpha = 0.5f) else Vanta.colors.border,
                 RoundedCornerShape(50),
             )
             .clickable(onClick = onClick)
@@ -526,11 +519,11 @@ private fun TogglePill(
         com.vanta.live.ui.components.VantaIcon(
             glyph = glyph,
             modifier = Modifier.size(14.dp),
-            tint = if (active) accent else VantaMuted,
+            tint = if (active) accent else Vanta.colors.textSecondary,
         )
         Text(
             text = label,
-            color = if (active) accent else VantaMuted,
+            color = if (active) accent else Vanta.colors.textSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -563,6 +556,47 @@ private fun AlignChip(
 }
 
 @Composable
+private fun ColorSwatch(
+    hex: String,
+    selected: String,
+    includeTransparent: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    val color = parseHexColor(hex, Color.Transparent)
+    val isSelected = selected.equals(hex, ignoreCase = true)
+    val isTransparent = color.alpha == 0f
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (isTransparent) Vanta.colors.surface else color)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) Vanta.colors.cyan else Vanta.colors.border,
+                shape = CircleShape,
+            )
+            .clickable { onSelect(hex) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isTransparent) {
+            Canvas(Modifier.size(30.dp)) {
+                drawLine(
+                    color = Vanta.colors.live.copy(alpha = 0.8f),
+                    start = Offset(size.width * 0.2f, size.height * 0.8f),
+                    end = Offset(size.width * 0.8f, size.height * 0.2f),
+                    strokeWidth = 2f,
+                )
+                drawCircle(
+                    color = Vanta.colors.border,
+                    radius = size.minDimension / 2f - 1f,
+                    style = Stroke(width = 1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PaletteRow(
     selected: String,
     includeTransparent: Boolean,
@@ -574,37 +608,7 @@ private fun PaletteRow(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         colors.forEach { hex ->
-            val color = parseHexColor(hex, Color.Transparent)
-            val isSelected = selected.equals(hex, ignoreCase = true)
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(if (color.alpha == 0f) VantaSurface else color)
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) VantaCyan else VantaBorder,
-                        shape = CircleShape,
-                    )
-                    .clickable { onSelect(hex) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (color.alpha == 0f) {
-                    Canvas(Modifier.size(30.dp)) {
-                        drawLine(
-                            color = VantaLive.copy(alpha = 0.8f),
-                            start = Offset(size.width * 0.2f, size.height * 0.8f),
-                            end = Offset(size.width * 0.8f, size.height * 0.2f),
-                            strokeWidth = 2f,
-                        )
-                        drawCircle(
-                            color = VantaBorder,
-                            radius = size.minDimension / 2f - 1f,
-                            style = Stroke(width = 1f),
-                        )
-                    }
-                }
-            }
+            ColorSwatch(hex, selected, includeTransparent, onSelect)
         }
     }
 }

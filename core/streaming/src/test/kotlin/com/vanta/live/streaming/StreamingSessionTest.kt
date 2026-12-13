@@ -1,18 +1,17 @@
 package com.vanta.live.streaming
 
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.TestDispatchers
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
 class StreamingSessionTest {
 
-    private val testDispatchers = TestDispatchers()
-    private val testScope = TestScope(testDispatchers)
     private val fakeClock = FakeClock()
     private var videoChannel: Channel<EncodedFrame>? = null
     private var audioChannel: Channel<EncodedFrame>? = null
@@ -31,22 +30,14 @@ class StreamingSessionTest {
     }
 
     @Test
-    fun `session transitions to PREPARING then ERROR on invalid config`() = runTest {
+    fun `session transitions to ERROR on invalid config`() = runTest {
         val config = StreamingConfig() // Invalid: no server URL
         val session = createSession(config = config)
 
-        val states = mutableListOf<SessionState>()
-        val job = testScope.launch {
-            session.sessionState.collect { states.add(it) }
-        }
+        val result = session.start()
 
-        session.start()
-        testDispatchers.advanceUntilIdle()
-
-        assertTrue(states.contains(SessionState.PREPARING))
-        assertTrue(states.contains(SessionState.ERROR))
-
-        job.cancel()
+        assertTrue(result.isFailure)
+        assertEquals(SessionState.ERROR, session.sessionState.first())
         session.release()
     }
 
@@ -80,7 +71,6 @@ class StreamingSessionTest {
             serverUrl = "rtmp://localhost/app",
             streamKey = "testkey",
         ),
-        scope: kotlinx.coroutines.CoroutineScope = testScope,
         clock: Clock = fakeClock,
     ): StreamingSession {
         return StreamingSession(
@@ -88,7 +78,6 @@ class StreamingSessionTest {
             engineFactory = TestEngineFactory(),
             videoSource = videoChannel!!,
             audioSource = audioChannel!!,
-            scope = scope,
             clock = clock,
         )
     }
@@ -101,6 +90,7 @@ class StreamingSessionTest {
     private class TestEngine : StreamingEngine {
         override val protocol = StreamingProtocol.RTMP
         override val health = StreamHealth(connectionState = ConnectionState.CONNECTED)
+        override val healthFlow = kotlinx.coroutines.flow.MutableStateFlow(StreamHealth(connectionState = ConnectionState.CONNECTED))
         override val isStreaming = true
 
         override fun start(
@@ -114,6 +104,7 @@ class StreamingSessionTest {
         override suspend fun stop() {}
         override fun sendVideo(frame: EncodedFrame) = true
         override fun sendAudio(frame: EncodedFrame) = true
+        override fun requestKeyframe() {}
     }
 
     /** Controllable clock for testing. */

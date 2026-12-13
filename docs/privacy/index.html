@@ -78,16 +78,16 @@
   </header>
 
   <p class="sub">Privacy Policy</p>
-  <p class="meta"><strong>Effective date:</strong> 8 December 2026 · <strong>App:</strong> VANTA Live (<code>com.vanta.live</code>) · <strong>Developer:</strong> VANTA Live</p>
+  <p class="meta"><strong>Effective date:</strong> 13 December 2026 · <strong>App:</strong> VANTA Live (<code>com.vanta.live</code>) · <strong>Developer:</strong> VANTA Live</p>
 
   <div class="card summary">
-    <p style="margin-top:0">VANTA Live is a local screen-recording studio for Android. This policy explains what the app accesses, where your content is stored, and what never leaves your device.</p>
+    <p style="margin-top:0">VANTA Live is an Android livestreaming studio. V2 connects to your YouTube channel so you can create and manage broadcasts. This policy explains what the app accesses, where your content is stored, and what never leaves your device.</p>
     <ul>
-      <li>VANTA Live works offline.</li>
-      <li>No account is required.</li>
+      <li>Signing in with Google is required to connect a YouTube channel.</li>
+      <li>VANTA uses only the YouTube scopes needed to read your channel and manage your own broadcasts.</li>
+      <li>OAuth access tokens are short-lived and held in memory only — never written to disk.</li>
       <li>No analytics, telemetry, advertising or crash-reporting SDK.</li>
-      <li>The V1 build declares <strong>no <code>INTERNET</code> permission</strong>. It cannot upload anything.</li>
-      <li>Recordings, scenes, images and settings stay on your device.</li>
+      <li>Scenes, app settings and your broadcast list stay on your device.</li>
     </ul>
   </div>
 
@@ -95,46 +95,52 @@
   <table>
     <thead><tr><th>Access</th><th>When</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td>Screen capture</td><td>Only after Android shows its consent dialog and you approve it, and only while you record</td><td>Encodes your screen into the local MP4</td></tr>
-      <tr><td>Microphone</td><td>Only when the microphone source is selected and you grant the permission</td><td>Adds a voice/mic track and drives the live input meter</td></tr>
-      <tr><td>Internal audio</td><td>Only when system audio is selected and you record</td><td>Adds audio from apps that allow playback capture</td></tr>
-      <tr><td>Notifications</td><td>Android 13+</td><td>Shows the required foreground-service notification and recording controls</td></tr>
+      <tr><td>Google account &amp; basic profile</td><td>Only when you tap Login and complete Google Sign-In</td><td>Identifies your account so VANTA can request YouTube access</td></tr>
+      <tr><td>YouTube channel data</td><td>After you authorise the YouTube scopes</td><td>Shows your channel name, avatar, subscriber count and your broadcasts</td></tr>
+      <tr><td>YouTube broadcast management</td><td>Only when you create or end a livestream in VANTA</td><td>Creates a YouTube liveBroadcast/liveStream pair and transitions it to complete</td></tr>
+      <tr><td>YouTube Analytics</td><td>Only when the dashboard requests livestream statistics</td><td>Reads views/subscribers for attributable broadcasts where the API allows it</td></tr>
+      <tr><td>Camera &amp; microphone</td><td>Only when you grant permission and enable them for a stream</td><td>Captures the audio/video you choose to broadcast</td></tr>
       <tr><td>Photos you pick</td><td>Only when you choose an image for a scene</td><td>The image is copied into VANTA's private app storage so the scene survives a restart</td></tr>
+      <tr><td>Notifications</td><td>Android 13+</td><td>Shows foreground-service and live-status notifications</td></tr>
     </tbody>
   </table>
-  <p>Android always shows a system consent dialog before screen capture begins. You can stop a recording at any time from VANTA, the notification, or Android's screen-capture indicator.</p>
+  <p>Google Sign-In is provided by Google Play services. The permissions you grant are shown on Google's consent screen, and you can revoke them at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
 
   <h2>2. Storage and retention</h2>
   <ul>
-    <li><strong>Recordings:</strong> MP4 files are written to <code>Movies/VANTA Live</code> through Android MediaStore, so they also appear in your gallery. They remain on your device until you delete them.</li>
-    <li><strong>Recording index:</strong> filenames, URIs, sizes and durations are stored in VANTA's private app storage so the Library can list your clips.</li>
+    <li><strong>Google account metadata:</strong> the account email and channel id are stored in VANTA's private app storage so the app can restore your session. No password is ever seen or stored.</li>
+    <li><strong>OAuth access tokens:</strong> requested per session and held in memory only. They are never written to disk, logs or backups, and expire automatically.</li>
+    <li><strong>Broadcast list:</strong> a small local index of broadcasts created through VANTA (id, title, date, scene) is stored in private app storage to power your history and honest attribution.</li>
     <li><strong>Scenes, sources and settings:</strong> stored as JSON in VANTA's private app storage. Imported scene images are copied into private app storage.</li>
-    <li><strong>Deletion:</strong> deleting a clip in Library removes the MediaStore item (and the gallery file) plus its index entry. Uninstalling VANTA removes its private scenes, settings and index. MP4 files already in your gallery are not deleted by uninstalling.</li>
+    <li><strong>Deletion:</strong> signing out removes the stored account metadata and local broadcast index. Uninstalling VANTA removes its private scenes, settings and index. YouTube content is managed on YouTube and is not deleted by uninstalling.</li>
   </ul>
 
   <h2>3. What is never collected</h2>
   <ul>
-    <li>No account, name, email or phone number.</li>
     <li>No analytics, usage tracking, advertising ID or crash reports.</li>
-    <li>No uploads, cloud processing or remote backups.</li>
+    <li>No passwords or OAuth client secrets.</li>
+    <li>No remote backups of your scenes or settings.</li>
     <li>No selling or sharing of personal data.</li>
     <li>No access to contacts, location, calendars, SMS or call logs.</li>
+    <li>No reading of other channels' private data — YouTube access is limited to your own channel.</li>
   </ul>
-  <p>VANTA Live does not request the <code>INTERNET</code> permission in V1. The app has <code>android:allowBackup="false"</code>, so Android does not back up its private scene and recording data.</p>
+  <p>VANTA Live sets <code>android:allowBackup="false"</code>, so Android does not back up its private scene, account and broadcast data.</p>
 
   <h2>4. Permissions explained</h2>
   <ul>
-    <li><code>RECORD_AUDIO</code> — record the microphone and show a live input level.</li>
-    <li><code>POST_NOTIFICATIONS</code> — display the mandatory foreground-service notification while recording.</li>
-    <li><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_MEDIA_PROJECTION</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code> — keep screen capture and audio encoding alive if you switch apps. Android shows an ongoing notification whenever these are active.</li>
+    <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code> — talk to Google Sign-In and the YouTube APIs.</li>
+    <li><code>RECORD_AUDIO</code> — capture the microphone when you enable it for a stream.</li>
+    <li><code>CAMERA</code> — capture video when you enable the camera for a stream.</li>
+    <li><code>POST_NOTIFICATIONS</code> — display foreground-service and live-status notifications.</li>
+    <li><code>FOREGROUND_SERVICE</code> — keep an active broadcast alive if you switch apps.</li>
   </ul>
-  <p>Screen capture itself is authorised through Android's MediaProjection consent dialog and is not a normal install-time permission.</p>
+  <p>Camera and microphone access are runtime permissions. YouTube access is granted through Google's OAuth consent screen and can be revoked independently.</p>
 
   <h2>5. Children</h2>
-  <p>VANTA Live is a general-audience content-creation tool and is not directed at children under 13. The app does not knowingly collect personal information from anyone.</p>
+  <p>VANTA Live is a general-audience content-creation tool and is not directed at children under 13. YouTube itself requires users to be at least 13 (or the minimum age in their country). The app does not knowingly collect personal information from children.</p>
 
   <h2>6. Changes</h2>
-  <p>If a future version adds optional features that transmit data (for example RTMP/WebRTC streaming or remote camera), this policy will be updated before those features ship, and the app will ask for explicit consent where required.</p>
+  <p>This policy is updated whenever a release changes what data the app handles. V2 adds Google Sign-In and the YouTube APIs described above. Significant changes will be reflected here before the release ships.</p>
 
   <h2>7. Contact</h2>
   <p>Questions or requests: open an issue at <a href="https://github.com/Llen0ir3Dev/vanta-live/issues">github.com/Llen0ir3Dev/vanta-live/issues</a>.</p>

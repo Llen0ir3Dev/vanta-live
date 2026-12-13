@@ -26,3 +26,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Design references (large, user-supplied)
+VantaLive/

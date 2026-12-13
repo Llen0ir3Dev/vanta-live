@@ -1,233 +1,253 @@
 package com.vanta.live.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vanta.live.ui.components.Glyph
-import com.vanta.live.ui.components.InfoNote
-import com.vanta.live.ui.components.LabelValue
-import com.vanta.live.ui.components.MiniChip
-import com.vanta.live.ui.components.SectionLabel
-import com.vanta.live.ui.components.VantaButton
-import com.vanta.live.ui.components.VantaIconButton
-import com.vanta.live.ui.components.VantaPanel
-import com.vanta.live.ui.theme.VantaCyan
-import com.vanta.live.ui.theme.VantaMuted
-import com.vanta.live.ui.theme.VantaSuccess
-import com.vanta.live.ui.theme.VantaText
+import com.vanta.live.ui.components.VantaIcon
+import com.vanta.live.ui.theme.Vanta
+import com.vanta.live.ui.theme.VantaDisplay
 
 const val PRIVACY_URL = "https://llen0ir3dev.github.io/vanta-live/privacy/"
 
 /**
- * Plain-language privacy policy, available offline inside the app. This is the
- * same text published in docs/PRIVACY.md and linked from the Play listing.
+ * Plain-language privacy summary available offline. The authoritative text is
+ * the published policy at [PRIVACY_URL]; this screen mirrors docs/PRIVACY.md.
  */
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
+    val colors = Vanta.colors
     val uriHandler = LocalUriHandler.current
-
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 4.dp,
-            bottom = 28.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VantaIconButton(
-                    glyph = Glyph.CHEVRON_RIGHT,
-                    contentDescription = "Back",
-                    onClick = onBack,
-                    modifier = Modifier.rotate(180f),
-                )
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(colors.surface)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    VantaIcon(
+                        glyph = Glyph.CHEVRON_RIGHT,
+                        modifier = Modifier.size(20.dp).rotate(180f),
+                        tint = colors.textPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                }
+                Spacer(Modifier.size(12.dp))
+                Column {
                     Text(
                         text = "Privacy policy",
-                        color = VantaText,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                        style = VantaDisplay.title,
                     )
                     Text(
-                        text = "Private by design, on-device by default",
-                        color = VantaMuted,
-                        fontSize = 10.sp,
+                        text = "VANTA Live V2 · effective 13 December 2026",
+                        color = colors.textTertiary,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                MiniChip(text = "No network", color = VantaSuccess)
             }
         }
 
         item {
-            VantaPanel {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiniChip(text = "Offline", color = VantaCyan)
-                    MiniChip(text = "No account", color = VantaCyan)
-                    MiniChip(text = "No ads", color = VantaCyan)
-                }
-                Spacer(Modifier.height(10.dp))
+            SectionCard {
                 Text(
-                    text = "VANTA Live records your screen and audio locally on your device. " +
-                        "This build has no internet permission and does not upload, sell or share " +
-                        "any personal data.",
-                    color = VantaMuted,
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp,
+                    text = "VANTA Live is an Android livestreaming studio. V2 connects to your YouTube " +
+                        "channel so you can create and manage broadcasts.",
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-            }
-        }
-
-        item {
-            PrivacySection(title = "1. What the app accesses") {
-                PrivacyPoint(
-                    title = "Screen capture",
-                    body = "Only after Android shows its own consent dialog and you approve it. " +
-                        "Capture starts when you tap record and stops when you stop the recording.",
-                )
-                PrivacyPoint(
-                    title = "Microphone",
-                    body = "Only when the microphone source is selected and you grant RECORD_AUDIO. " +
-                        "Audio is encoded into your local recording.",
-                )
-                PrivacyPoint(
-                    title = "Images you pick",
-                    body = "A photo chosen for a scene is copied into VANTA's private app storage so " +
-                        "the scene keeps working after a restart.",
-                )
-                PrivacyPoint(
-                    title = "Recordings and settings",
-                    body = "MP4 files are written to Movies/VANTA Live through Android MediaStore. " +
-                        "Scenes, sources and preferences stay in VANTA's private app storage.",
-                )
-            }
-        }
-
-        item {
-            PrivacySection(title = "2. What is never collected") {
-                LabelValue("Account", "Not required")
-                LabelValue("Analytics / telemetry", "None")
-                LabelValue("Advertising", "None")
-                LabelValue("Uploads", "None")
                 Spacer(Modifier.height(8.dp))
-                InfoNote(
-                    text = "VANTA Live V1 declares no INTERNET permission. Every recording, scene " +
-                        "and setting remains on your device.",
-                    accent = VantaSuccess,
+                Bullet("Signing in with Google is required to connect a channel.")
+                Bullet("OAuth access tokens are short-lived and held in memory only.")
+                Bullet("No analytics, telemetry, advertising or crash-reporting SDK.")
+                Bullet("Scenes, settings and your broadcast list stay on your device.")
+            }
+        }
+
+        item {
+            SectionCard {
+                Section("What the app accesses")
+                Point(
+                    "Google account",
+                    "Used only when you tap Login and complete Google Sign-In.",
+                )
+                Point(
+                    "YouTube channel & broadcasts",
+                    "Your channel name, avatar, subscriber count and your own broadcasts, read with the " +
+                        "YouTube scopes you approve.",
+                )
+                Point(
+                    "Broadcast management",
+                    "Only when you create or end a livestream in VANTA, through the YouTube Data API.",
+                )
+                Point(
+                    "Camera & microphone",
+                    "Only when you grant permission and enable them for a stream.",
                 )
             }
         }
 
         item {
-            PrivacySection(title = "3. Storage and deletion") {
+            SectionCard {
+                Section("Storage and deletion")
                 Text(
-                    text = "Delete a clip from Library and VANTA removes the MediaStore item, which " +
-                        "also removes it from your gallery. Uninstalling VANTA removes its scenes, " +
-                        "preferences and recording index; MP4 files already saved to your gallery " +
-                        "remain until you delete them.",
-                    color = VantaMuted,
-                    fontSize = 10.sp,
-                    lineHeight = 16.sp,
+                    text = "The account email, channel id and a small local broadcast index are stored " +
+                        "in private app storage. Access tokens are never persisted. Signing out removes " +
+                        "the stored account data; uninstalling removes private scenes and settings. " +
+                        "YouTube content is managed on YouTube.",
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
 
         item {
-            PrivacySection(title = "4. Permissions explained") {
-                PrivacyPoint(
-                    title = "RECORD_AUDIO",
-                    body = "Captures the microphone for the audio track and the live input meter.",
-                )
-                PrivacyPoint(
-                    title = "POST_NOTIFICATIONS",
-                    body = "Shows the required foreground-service notification and stop controls " +
-                        "while a recording is running.",
-                )
-                PrivacyPoint(
-                    title = "Foreground service",
-                    body = "Keeps screen capture and encoding alive when you switch apps. Android " +
-                        "always displays an ongoing notification.",
-                )
+            SectionCard {
+                Section("What is never collected")
+                Bullet("No analytics, usage tracking, advertising ID or crash reports.")
+                Bullet("No passwords or OAuth client secrets.")
+                Bullet("No remote backups of your scenes or settings.")
+                Bullet("No selling or sharing of personal data.")
+                Bullet("No access to contacts, location, calendars, SMS or call logs.")
             }
         }
 
         item {
-            PrivacySection(title = "5. Children and contact") {
+            SectionCard {
+                Section("Permissions")
+                Point("INTERNET", "Talk to Google Sign-In and the YouTube APIs.")
+                Point("RECORD_AUDIO", "Capture the microphone when enabled for a stream.")
+                Point("CAMERA", "Capture video when enabled for a stream.")
+                Point("Notifications", "Show foreground-service and live-status notifications.")
+            }
+        }
+
+        item {
+            SectionCard {
+                Section("Children and contact")
                 Text(
-                    text = "VANTA Live is a general-audience content-creation tool and is not directed " +
-                        "at children under 13. Questions about this policy can be filed at " +
-                        "github.com/Llen0ir3Dev/vanta-live/issues.",
-                    color = VantaMuted,
-                    fontSize = 10.sp,
-                    lineHeight = 16.sp,
+                    text = "VANTA Live is not directed at children under 13. YouTube requires users to " +
+                        "meet its minimum age. Questions can be filed on the project issue tracker.",
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                Spacer(Modifier.height(10.dp))
-                VantaButton(
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.accent)
+                    .clickable { runCatching { uriHandler.openUri(PRIVACY_URL) } }
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
                     text = "Open published policy",
-                    onClick = { runCatching { uriHandler.openUri(PRIVACY_URL) } },
-                    primary = false,
-                    glyph = Glyph.LINK,
+                    color = colors.onAccent,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
-        }
-
-        item {
-            Text(
-                text = "Effective 8 December 2026 • VANTA Live 1.0",
-                color = VantaMuted,
-                fontSize = 9.sp,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
         }
     }
 }
 
 @Composable
-private fun PrivacySection(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    VantaPanel {
-        SectionLabel(text = title)
-        Spacer(Modifier.height(8.dp))
+private fun SectionCard(content: @Composable () -> Unit) {
+    val colors = Vanta.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+    ) {
         content()
     }
 }
 
 @Composable
-private fun PrivacyPoint(title: String, body: String) {
-    Column(Modifier.padding(bottom = 8.dp)) {
+private fun Section(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = Vanta.colors.textTertiary,
+        style = VantaDisplay.section,
+        modifier = Modifier.padding(bottom = 10.dp),
+    )
+}
+
+@Composable
+private fun Bullet(text: String) {
+    val colors = Vanta.colors
+    Row(modifier = Modifier.padding(vertical = 3.dp)) {
+        Text("•", color = colors.accent, fontSize = 13.sp)
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text = text,
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun Point(title: String, body: String) {
+    val colors = Vanta.colors
+    Column(Modifier.padding(bottom = 10.dp)) {
         Text(
             text = title,
-            color = VantaText,
-            fontSize = 11.sp,
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
             text = body,
-            color = VantaMuted,
-            fontSize = 10.sp,
-            lineHeight = 15.sp,
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }

@@ -17,12 +17,108 @@ import com.vanta.live.model.VideoPreset
 import com.vanta.live.recording.EncoderCapabilities
 import com.vanta.live.recording.RecordingState
 import com.vanta.live.recording.RecordingStatusBus
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as VantaApplication
     private val container = app.container
+
+    // ------------------------------------------------------------- undo / redo
+
+    /** Maximum number of undo steps kept in memory. */
+    private val maxHistorySize = 50
+
+    private val _history = MutableStateFlow<History>(History.empty(maxHistorySize))
+    val history: StateFlow<History> = _history.asStateFlow()
+
+    /** True when there is an undoable change. */
+    val canUndo: StateFlow<Boolean> = _history.map { it.canUndo }.asStateFlow()
+
+    /** True when there is a redoable change. */
+    val canRedo: StateFlow<Boolean> = _history.map { it.canRedo }.asStateFlow()
+
+    data class History(
+        val snapshots: List<StudioProject>,
+        val position: Int,
+        val maxSize: Int,
+    ) {
+        fun canUndo(): Boolean = position > 0
+        fun canRedo(): Boolean = position < snapshots.size - 1
+
+        companion object {
+            fun empty(maxSize: Int) = History(
+                snapshots = emptyList(),
+                position = -1,
+                maxSize = maxSize,
+            )
+        }
+    }
+
+    /**
+     * Captures a snapshot before an edit so it can be undone. Captures are
+     * coalesced: consecutive edits without user interaction between them
+     * replace the same top entry.
+     */
+    private var pendingSnapshot: StudioProject? = null
+    private var snapshotting = false
+
+    private fun capture() {
+        if (snapshotting) return
+        pendingSnapshot = project.value
+        snapshotting = true
+    }
+
+    private fun commitSnapshot() {
+        snapshotting = false
+        val snapshot = pendingSnapshot
+        pendingSnapshot = null
+        if (snapshot == null) return
+        _history.update { current ->
+            val newSnapshots = current.snapshots.take(current.position + 1) + snapshot
+            val trimmed = if (newSnapshots.size > current.maxSize) {
+                newSnapshots.drop(newSnapshots.size - current.maxSize)
+            } else newSnapshots
+            History(
+                snapshots = trimmed,
+                position = trimmed.size - 1,
+                maxSize = current.maxSize,
+            )
+        }
+    }
+
+    /** Undoes the most recent user-scoped edit. */
+    fun undo() {
+        val current = _history.value
+        if (!current.canUndo()) return
+        val previous = current.snapshots[current.position - 1]
+        applySnapshot(previous)
+        _history.update { current.copy(position = current.position - 1) }
+    }
+
+    /** Redoes the most recently undone edit. */
+    fun redo() {
+        val current = _history.value
+        if (!current.canRedo()) return
+        val next = current.snapshots[current.position + 1]
+        applySnapshot(next)
+        _history.update { current.copy(position = current.position + 1) }
+    }
+
+    private fun applySnapshot(project: StudioProject) {
+        container.projectStore.update { project }
+    }
+
+    private fun edit(block: (StudioProject) -> StudioProject) {
+        capture()
+        val next = block(project.value)
+        container.projectStore.update { next }
+        commitSnapshot()
+    }
 
     val project: StateFlow<StudioProject> = container.projectStore.project
     val recordings: StateFlow<List<RecordingEntry>> = container.recordingsRepository.entries
@@ -56,6 +152,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun duplicateScene(sceneId: String) = edit { ProjectEditor.duplicateScene(it, sceneId) }
 
     fun deleteScene(sceneId: String) = edit { ProjectEditor.deleteScene(it, sceneId) }
+
+    fun updateScene(updated: StudioProject) = edit { updated }
 
     // ----------------------------------------------------------------- sources
 
@@ -248,8 +346,4 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteRecording(entry: RecordingEntry) = container.recordingsRepository.delete(entry)
 
     fun refreshRecordings() = container.recordingsRepository.refresh()
-
-    private fun edit(block: (StudioProject) -> StudioProject) {
-        container.projectStore.update(block)
-    }
 }
